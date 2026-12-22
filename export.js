@@ -100,11 +100,13 @@
 
     // Arrowhead at the end of an "M x,y C c1 c2 x2,y2" path, matching the SVG marker.
     function drawArrow(ctx, d, lw) {
+        // Direction of the last segment: the end point and the nearest
+        // earlier point that differs from it (works for L and C paths).
         var n = d.match(/-?\d+(\.\d+)?/g);
-        if (!n || n.length < 8) return;
+        if (!n || n.length < 4) return;
         n = n.map(Number);
-        var ex = n[6], ey = n[7], cx = n[4], cy = n[5];
-        if (cx === ex && cy === ey) { cx = n[0]; cy = n[1]; }
+        var k = n.length - 2, ex = n[k], ey = n[k + 1], cx = ex, cy = ey;
+        for (var j = k - 2; j >= 0 && cx === ex && cy === ey; j -= 2) { cx = n[j]; cy = n[j + 1]; }
         var ang = Math.atan2(ey - cy, ex - cx);
         var len = 8 * lw / 1.5 * 1.2, half = 3 * lw / 1.5 * 1.2;
         ctx.save();
