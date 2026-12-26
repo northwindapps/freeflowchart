@@ -518,3 +518,23 @@ body.has-sheet-tabs { padding-bottom: 48px; }
     margin-top: -1px;
     border-top: 1px solid #fff;
 }
+
+/* Area selection (drag.js) */
+#select-box {
+    display: none;
+    position: fixed;
+    z-index: 1000;
+    border: 1px dashed #3b82f6;
+    background: rgba(59, 130, 246, 0.08);
+    pointer-events: none;
+}
+
+li.selected p.process,
+li.selected div.endflow,
+li.selected .proc-doc,
+li.selected .proc-file,
+li.selected .proc-db,
+li.d.selected .diamond {
+    outline: 2px solid #3b82f6;
+    outline-offset: 3px;
+}

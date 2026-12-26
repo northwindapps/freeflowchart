@@ -13,6 +13,7 @@
 
     function run(btn, fn) {
         if (!window.html2canvas) { alert('Export library failed to load. Check your connection.'); return; }
+        if (window._clearSelection) window._clearSelection();
         var label = btn.textContent;
         btn.disabled = true;
         btn.textContent = 'Exporting…';
