@@ -166,10 +166,20 @@
     function apply(items, opts) {
         opts = opts || {};
         var allIds = window._fsAllIds || {};
-        items.forEach(function (it) {
+        // Check every rule once, whether or not it matches a node here.
+        if (opts.warn !== false) items.forEach(function (it) {
             if (it.type !== 'rule') return;
             it.sels.forEach(function (x) {
                 if (x[0] === '#' && !allIds[x.slice(1)]) console.warn('flowstyle: no node with ID ' + x);
+            });
+            var one = it.sels.length === 1 && it.sels[0][0] === '#';
+            it.props.forEach(function (pr) {
+                var k = pr[0], v = pr[1];
+                if (k === 'x' || k === 'y') {
+                    if (!one) console.warn('flowstyle: x/y only work in a rule for one #id (' + it.sels.join(', ') + ')');
+                    else if (num(v) === null) console.warn('flowstyle: bad ' + k + ' "' + v + '"');
+                } else if (!CHECK[k]) console.warn('flowstyle: unknown property "' + k + '"');
+                else if (CHECK[k](v) === null) console.warn('flowstyle: bad value for ' + k + ': "' + v + '"');
             });
         });
 
@@ -196,17 +206,15 @@
             hits.forEach(function (h) {
                 h.it.props.forEach(function (pr) {
                     var k = pr[0], v = pr[1];
+                    // problems were reported above, once per rule
                     if (k === 'x' || k === 'y') {
-                        if (h.spec !== 3 || h.it.sels.length !== 1) { console.warn('flowstyle: x/y only work in a rule for one #id'); return; }
                         var n = num(v);
-                        if (n === null) { console.warn('flowstyle: bad ' + k + ' "' + v + '"'); return; }
+                        if (h.spec !== 3 || h.it.sels.length !== 1 || n === null) return;
                         if (k === 'x') x = n; else y = n;
                         return;
                     }
-                    if (!CHECK[k]) { console.warn('flowstyle: unknown property "' + k + '"'); return; }
-                    var ok = CHECK[k](v);
-                    if (ok === null) console.warn('flowstyle: bad value for ' + k + ': "' + v + '"');
-                    else style[k] = ok;
+                    var ok = CHECK[k] ? CHECK[k](v) : null;
+                    if (ok !== null) style[k] = ok;
                 });
             });
 
@@ -300,7 +308,7 @@
         });
         // A rule left empty by "No color" goes away.
         model = model.filter(function (it) { return it.type !== 'rule' || it.props.length; });
-        apply(model, { positions: false, conns: false });
+        apply(model, { positions: false, conns: false, warn: false });
         commit('style');
     }
 
@@ -474,7 +482,7 @@
         });
         if (window._removeManualConns) window._removeManualConns();
         model = parse(st.style);
-        apply(model);
+        apply(model, { warn: false });
     }
 
     function updateButtons(h) {
