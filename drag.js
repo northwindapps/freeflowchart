@@ -64,7 +64,7 @@ function enableAreaSelect() {
     document.addEventListener('pointerdown', function(e) {
         if (e.button !== 0 || document.body.dataset.mode === 'connect') return;
         var t = e.target;
-        if (t.closest('[data-draggable]') || t.closest('.toolbar') || t.closest('.sheet-tabs') ||
+        if (t.closest('[data-draggable]') || t.closest('.toolbar') || t.closest('.sheet-tabs') || t.closest('.sidebar') ||
             t.closest('.modal') || t.tagName === 'INPUT' || t.tagName === 'BUTTON' ||
             t.tagName === 'A' || t.isContentEditable) return;
 
@@ -109,7 +109,7 @@ function enableAreaSelect() {
     document.addEventListener('pointercancel', end);
 
     document.addEventListener('keydown', function(e) {
-        if (e.target.tagName === 'INPUT' || e.target.isContentEditable) return;
+        if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.isContentEditable) return;
         if (e.key === 'Escape') { setSelected([]); return; }
         var step = e.shiftKey ? 10 : 1;
         var d = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];

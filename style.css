@@ -409,10 +409,15 @@ li.half div.endflow {
     position: fixed;
     top: 14px;
     left: 14px;
+    right: 14px;
     z-index: 1000;
     display: flex;
+    flex-wrap: wrap;
+    align-items: center;
     gap: 6px;
+    pointer-events: none;   /* the empty part of the bar doesn't block the chart */
 }
+.toolbar > * { pointer-events: auto; }
 
 .tool-btn {
     padding: 6px 16px;
@@ -543,3 +548,45 @@ li.d.selected .diamond {
     outline: 2px solid #3b82f6;
     outline-offset: 3px;
 }
+
+/* Left editor sidebar (sidebar.js) */
+:root { --sidebar-w: 340px; }
+.sidebar {
+    position: fixed;
+    top: 0; bottom: 0; left: 0;
+    width: var(--sidebar-w);
+    z-index: 1100;
+    display: none;
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px;
+    background: #fafafa;
+    border-right: 1px solid #ddd;
+    font-family: system-ui, -apple-system, sans-serif;
+    font-size: 13px;
+}
+body.sidebar-open .sidebar   { display: flex; }
+body.sidebar-open            { padding-left: var(--sidebar-w); }
+body.sidebar-open .toolbar   { left: calc(var(--sidebar-w) + 14px); }
+body.sidebar-open .sheet-tabs { left: var(--sidebar-w); }
+.sb-head { display: flex; align-items: center; justify-content: space-between; }
+.sb-brand { font-weight: 600; font-size: 15px; color: #333; }
+.sb-close { border: none; background: none; font-size: 18px; color: #888; cursor: pointer; padding: 0 4px; }
+.sb-close:hover { color: #333; }
+.sb-label { font-weight: 600; color: #555; cursor: default; }
+.sb-text, .sb-style {
+    width: 100%;
+    resize: none;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    padding: 8px;
+    font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+    tab-size: 2;
+    background: white;
+}
+.sb-text { flex: 1; min-height: 120px; }
+.sb-style { height: 140px; margin-top: 6px; }
+.sb-style-box summary { cursor: pointer; }
+.sb-actions { display: flex; align-items: center; gap: 8px; }
+.sb-note { color: #b26b00; font-size: 12px; }
+.sb-help { color: #888; font-size: 11px; line-height: 1.4; margin: 0; }

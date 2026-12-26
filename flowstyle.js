@@ -357,6 +357,7 @@
         lastKind = kind; lastTime = now;
         storeState({ style: res.style, text: res.text });
         storeHistory(h);
+        announce();
         if (res.added.length) status('Added ' + res.added.map(function (id) { return '#' + id; }).join(' ') + ' to chart text');
         else if (res.skipped) status(res.skipped + ' item' + (res.skipped > 1 ? 's' : '') + ' not kept (no line info)');
     }
@@ -365,11 +366,44 @@
         var h = history();
         if (!h[from].length) return;
         h[to].push(current());
-        var st = h[from].pop();
+        var st = h[from].pop(), before = current();
         lastKind = null;
         storeState(st);
         storeHistory(h);
+        // A rebuild changed the chart itself: draw it again. Otherwise only
+        // layout and IDs differ, which restore() handles in place.
+        if (shape(st) !== shape(before)) { location.reload(); return; }
         restore(st);
+        announce();
+    }
+
+    // What has to match for restore() to work in place: the chart text without
+    // selectors, and the style rules without positions and connections.
+    function shape(st) {
+        var toks = FlowScript.tokenize(st.text).tokens.map(function (t) { return FlowScript.splitSelectors(t).text; });
+        var rules = parse(st.style).filter(function (it) { return it.type === 'rule'; }).map(function (it) {
+            return [it.sels, it.props.filter(function (p) { return p[0] !== 'x' && p[0] !== 'y'; })];
+        }).filter(function (r) { return r[1].length; });
+        return JSON.stringify([toks, rules]);
+    }
+
+    // Let the sidebar know the chart text or style changed.
+    function announce() {
+        document.dispatchEvent(new CustomEvent('fs:state', { detail: current() }));
+    }
+
+    // A rebuild from the sidebar: one undo step, then the page reloads.
+    function build(st) {
+        var before = current();
+        if (st.text === before.text && st.style === before.style && sessionStorage.getItem('src')) return false;
+        if (sessionStorage.getItem('src')) {
+            var h = history();
+            h.undo.push(before);
+            h.redo = [];
+            storeHistory(h);
+        }
+        storeState(st);
+        return true;
     }
 
     // Show a state without reloading: IDs from the text, then positions and
@@ -460,5 +494,5 @@
         updateButtons();
     });
 
-    window.FlowStyle = { parse: parse, serialize: serialize };
+    window.FlowStyle = { parse: parse, serialize: serialize, build: build, current: current };
 })();

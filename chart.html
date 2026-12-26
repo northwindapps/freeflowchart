@@ -12,6 +12,7 @@
     <script src="./drag.js"></script>
     <script src="./connect.js"></script>
     <script src="./flowstyle.js"></script>
+    <script src="./sidebar.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <script src="./export.js"></script>
@@ -19,7 +20,26 @@
 
 <body data-mode="move">
 
+    <aside class="sidebar" id="sidebar">
+        <div class="sb-head">
+            <a href="./index.html" class="sb-brand">FlowScript</a>
+            <button class="sb-close" id="sb-close" title="Hide editor">&laquo;</button>
+        </div>
+        <label for="sb-text" class="sb-label">Chart</label>
+        <textarea id="sb-text" class="sb-text" spellcheck="false" placeholder="start&#10;if ok?&#10;  then&#10;    do it&#10;  endthen&#10;endif&#10;endflow"></textarea>
+        <details id="sb-style-box" class="sb-style-box">
+            <summary class="sb-label">Style (.flowstyle)</summary>
+            <textarea id="sb-style" class="sb-style" spellcheck="false" placeholder="#my-step { x: 120; y: 40 }&#10;.error { fill: #fdecea }"></textarea>
+        </details>
+        <div class="sb-actions">
+            <button class="tool-btn active" id="sb-build" title="Build (Ctrl/&#8984;+Enter)">&#9654; Build Chart</button>
+            <span class="sb-note" id="sb-note"></span>
+        </div>
+        <p class="sb-help">Reserved words: if, if2, then, endthen, else, endelse, endif, endprocess, endflow, none, file, db, pagebreak. End a line with <code>#id</code> or <code>.class</code> to name it for styles.</p>
+    </aside>
+
     <div class="toolbar">
+        <button class="tool-btn" id="btn-sidebar" title="Show or hide the editor">&#9776; Editor</button>
         <button class="tool-btn active" id="btn-move">&#9654; Move</button>
         <button class="tool-btn" id="btn-connect">&#9135; Connect</button>
         <button class="tool-btn" id="btn-undo" title="Undo (Ctrl+Z / &#8984;Z)" disabled>&#8630; Undo</button>

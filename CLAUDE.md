@@ -31,7 +31,9 @@ The user types pseudo-code into a `<textarea>`. On "Build Chart":
 
 5. **`flowstyle.js`** — Loads after `connect.js`. Applies the `.flowstyle` text (sessionStorage `"style"`, a CSS subset: `#id { x; y }`, styles, `#a:side -> #b:side`) to the nodes, and on every `fs:change` event (fired by `drag.js`/`connect.js`) writes positions and manual connections back to sessionStorage, adding `#id`s to the chart text when needed. It keeps the undo/redo stack in sessionStorage `"fsHistory"` (states of `{style, text}`); Save only downloads the two files. Spec: `docs/flowscript-format.md`. `flowscript.js` holds the shared tokenizer and `#id`/`.class` selector parsing.
 
-6. **`connect.js`** — Overlays a fixed SVG layer. Hoverable dots appear on chart nodes; clicking two dots draws an SVG `<line>` connection between them. Right-click a connection line to delete it. Uses `requestAnimationFrame` to keep line endpoints updated as nodes are dragged.
+6. **`sidebar.js`** — Left editor sidebar on the chart page (toggle: toolbar "Editor"; open state in localStorage `"fsSidebarOpen"`). Edits the chart text and `.flowstyle`; Build (Ctrl/Cmd+Enter) calls `FlowStyle.build()`, which records an undo step, then reloads. Undo across a rebuild also reloads, since the chart's structure differs.
+
+7. **`connect.js`** — Overlays a fixed SVG layer. Hoverable dots appear on chart nodes; clicking two dots draws an SVG `<line>` connection between them. Right-click a connection line to delete it. Uses `requestAnimationFrame` to keep line endpoints updated as nodes are dragged.
 
 ## DSL Reserved Words
 
