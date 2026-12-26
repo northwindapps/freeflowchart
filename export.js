@@ -17,10 +17,12 @@
         var label = btn.textContent;
         btn.disabled = true;
         btn.textContent = 'Exporting…';
+        if (window.FSLabels) window.FSLabels.expand();   // full label text, no "…"
         fn().catch(function (err) {
             console.error(err);
             alert('Export failed: ' + err.message);
         }).then(function () {
+            if (window.FSLabels) window.FSLabels.collapse();
             btn.disabled = false;
             btn.textContent = label;
         });

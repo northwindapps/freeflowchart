@@ -590,3 +590,34 @@ body.sidebar-open .sheet-tabs { left: var(--sidebar-w); }
 .sb-actions { display: flex; align-items: center; gap: 8px; }
 .sb-note { color: #b26b00; font-size: 12px; }
 .sb-help { color: #888; font-size: 11px; line-height: 1.4; margin: 0; }
+
+/* Long labels (labels.js): wrap, then "…" after N lines */
+.fs-clamp {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+}
+.proc-doc-label > .fs-clamp,
+.proc-file-label > .fs-clamp,
+p.process > .fs-clamp   { -webkit-line-clamp: 4; line-clamp: 4; }
+.d-body > .fs-clamp      { -webkit-line-clamp: 3; line-clamp: 3; }
+.proc-db-label > .fs-clamp { -webkit-line-clamp: 2; line-clamp: 2; }
+.endflow-label { text-overflow: ellipsis; }
+/* exports show the full text */
+body.fs-exporting .fs-clamp { display: block; overflow: visible; -webkit-line-clamp: unset; line-clamp: unset; }
+#fs-tip {
+    display: none;
+    position: fixed;
+    z-index: 2000;
+    max-width: 320px;
+    padding: 6px 10px;
+    border-radius: 4px;
+    background: rgba(40, 40, 40, 0.92);
+    color: white;
+    font: 13px/1.4 system-ui, -apple-system, sans-serif;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    pointer-events: none;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+}
