@@ -261,7 +261,9 @@
         });
     }
 
-    function save() {
+    // Fold the current page's moved nodes and manual connections into the
+    // model. Returns the new style text, chart text and the IDs it added.
+    function compute() {
         var allIds = window._fsAllIds || {};
         var lineEdits = {}, skipped = 0;
 
@@ -301,33 +303,118 @@
             return it.props.length > 0;
         });
 
-        var styleText = serialize(model);
         var text = sessionStorage.getItem('srcText') || '';
-        var added = Object.keys(lineEdits);
+        var added = Object.keys(lineEdits).map(function (n) { return lineEdits[n]; });
         if (added.length) {
             var lines = text.split(/\r?\n/);
-            added.forEach(function (n) {
+            Object.keys(lineEdits).forEach(function (n) {
                 if (lines[n] !== undefined) lines[n] = lines[n].replace(/\s+$/, '') + ' #' + lineEdits[n];
             });
             text = lines.join('\n');
         }
+        return { style: serialize(model), text: text, added: added, skipped: skipped };
+    }
 
-        // Keep the session in step, so the editor and other pages see it.
-        var r = FlowScript.tokenize(text);
+    // ---- session state and undo/redo ------------------------------------------
+    // The state is { style, text }. It lives in sessionStorage, so it survives
+    // switching page tabs (which reloads the chart). History is a stack of
+    // earlier states, also in sessionStorage; main.js clears it on Build Chart.
+
+    var HIST_KEY = 'fsHistory', HIST_MAX = 100;
+    var lastKind = null, lastTime = 0;
+
+    function current() {
+        return { style: sessionStorage.getItem('style') || '', text: sessionStorage.getItem('srcText') || '' };
+    }
+    function history() {
+        try { return JSON.parse(sessionStorage.getItem(HIST_KEY)) || { undo: [], redo: [] }; }
+        catch (e) { return { undo: [], redo: [] }; }
+    }
+    function storeHistory(h) {
+        if (h.undo.length > HIST_MAX) h.undo = h.undo.slice(-HIST_MAX);
+        sessionStorage.setItem(HIST_KEY, JSON.stringify(h));
+        updateButtons(h);
+    }
+    function storeState(st) {
+        var r = FlowScript.tokenize(st.text);
         sessionStorage.setItem('src', JSON.stringify(r.tokens));
         sessionStorage.setItem('srcLines', JSON.stringify(r.lines));
-        sessionStorage.setItem('srcText', text);
-        sessionStorage.setItem('style', styleText);
+        sessionStorage.setItem('srcText', st.text);
+        sessionStorage.setItem('style', st.style);
         sessionStorage.setItem('srcFrom', 'ta');
+    }
 
+    // Called after every drag, nudge or connection change.
+    function commit(kind) {
+        var before = current();
+        var res = compute();
+        if (res.style === before.style && res.text === before.text) return;
+        var h = history(), now = Date.now();
+        // A run of arrow-key nudges is one undo step.
+        var merge = kind === 'nudge' && lastKind === 'nudge' && now - lastTime < 1000 && h.undo.length;
+        if (!merge) h.undo.push(before);
+        h.redo = [];
+        lastKind = kind; lastTime = now;
+        storeState({ style: res.style, text: res.text });
+        storeHistory(h);
+        if (res.added.length) status('Added ' + res.added.map(function (id) { return '#' + id; }).join(' ') + ' to chart text');
+        else if (res.skipped) status(res.skipped + ' item' + (res.skipped > 1 ? 's' : '') + ' not kept (no line info)');
+    }
+
+    function undoRedo(from, to) {
+        var h = history();
+        if (!h[from].length) return;
+        h[to].push(current());
+        var st = h[from].pop();
+        lastKind = null;
+        storeState(st);
+        storeHistory(h);
+        restore(st);
+    }
+
+    // Show a state without reloading: IDs from the text, then positions and
+    // connections from the style, starting from the automatic layout.
+    function restore(st) {
+        var allIds = window._fsAllIds, lines = st.text.split(/\r?\n/);
+        nodeLis().forEach(function (li) {
+            if (li.dataset.fsLine === undefined) return;
+            var old = li.dataset.fsId;
+            var id = FlowScript.splitSelectors(lines[li.dataset.fsLine] || '').id;
+            if (id) { li.dataset.fsId = id; allIds[id] = true; } else delete li.dataset.fsId;
+            if (old && old !== id) delete allIds[old];
+        });
+        nodeLis().forEach(function (li) {
+            if (!li.dataset.fileOf) return;
+            var owner = document.getElementById(li.dataset.fileOf);
+            var old = li.dataset.fsId;
+            if (owner && owner.dataset.fsId) { li.dataset.fsId = owner.dataset.fsId + '-file'; allIds[li.dataset.fsId] = true; }
+            else delete li.dataset.fsId;
+            if (old && old !== li.dataset.fsId) delete allIds[old];
+        });
+        nodeLis().forEach(function (li) {
+            li.style.left = li.dataset.autoX;
+            li.style.top = li.dataset.autoY;
+            delete li.dataset.fsMoved;
+        });
+        if (window._removeManualConns) window._removeManualConns();
+        model = parse(st.style);
+        apply(model);
+    }
+
+    function updateButtons(h) {
+        h = h || history();
+        var u = document.getElementById('btn-undo'), r = document.getElementById('btn-redo');
+        if (u) u.disabled = !h.undo.length;
+        if (r) r.disabled = !h.redo.length;
+    }
+
+    function save() {
+        commit('save');
+        var st = current();
         var base = sessionStorage.getItem('srcName') || 'chart';
-        download(base + '.flowscript', text);
-        download(base + '.flowstyle', styleText);
-
-        var msg = 'Saved';
-        if (added.length) msg += ' · ' + added.length + ' ID' + (added.length > 1 ? 's' : '') + ' added to chart text';
-        if (skipped) msg += ' · ' + skipped + ' item' + (skipped > 1 ? 's' : '') + ' not saved (no line info)';
-        status(msg);
+        download(base + '.flowscript', st.text);
+        download(base + '.flowstyle', st.style);
+        status('Saved ' + base + '.flowscript and ' + base + '.flowstyle');
     }
 
     function download(name, text) {
@@ -350,10 +437,27 @@
 
     window.addEventListener('DOMContentLoaded', function () {
         if (!document.getElementById('main') || !sessionStorage.getItem('src')) return;
+        nodeLis().forEach(function (li) {
+            li.dataset.autoX = li.style.left;
+            li.dataset.autoY = li.style.top;
+        });
         model = parse(sessionStorage.getItem('style') || '');
         apply(model);
+
+        document.addEventListener('fs:change', function (e) { commit(e.detail && e.detail.kind); });
         var btn = document.getElementById('btn-save');
         if (btn) btn.addEventListener('click', save);
+        var u = document.getElementById('btn-undo'), r = document.getElementById('btn-redo');
+        if (u) u.addEventListener('click', function () { undoRedo('undo', 'redo'); });
+        if (r) r.addEventListener('click', function () { undoRedo('redo', 'undo'); });
+        document.addEventListener('keydown', function (e) {
+            if (!(e.metaKey || e.ctrlKey) || e.altKey) return;
+            if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.isContentEditable) return;
+            var k = e.key.toLowerCase();
+            if (k === 'z' && !e.shiftKey) { e.preventDefault(); undoRedo('undo', 'redo'); }
+            else if ((k === 'z' && e.shiftKey) || k === 'y') { e.preventDefault(); undoRedo('redo', 'undo'); }
+        });
+        updateButtons();
     });
 
     window.FlowStyle = { parse: parse, serialize: serialize };

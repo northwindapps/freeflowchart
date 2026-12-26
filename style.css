@@ -429,6 +429,11 @@ li.half div.endflow {
     border-color: #4a9eff;
 }
 
+.tool-btn:disabled {
+    color: #bbb;
+    cursor: default;
+}
+
 /* hide dots in move mode */
 [data-mode="move"] .conn-dot {
     display: none !important;

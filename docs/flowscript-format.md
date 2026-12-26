@@ -110,12 +110,14 @@ The app writes one statement per line (`#a { x: 1; y: 2 }`), so moving a node ch
 
 ### 3.4 Node references and generated IDs
 
-Positions and connections refer to nodes by `#id` only. When the user moves or connects a node that has no ID and then saves, the app generates one from the label (`charge card` → `charge-card`; `-2`, `-3`... if taken; the node type, e.g. `endflow`, when the label has no usable letters) and appends it to the node's line in the `.flowscript` text. This is the only time the app edits the chart text. An attached file gets `<id>-file` from its node.
+Positions and connections refer to nodes by `#id` only. When the user moves or connects a node that has no ID, the app generates one from the label (`charge card` → `charge-card`; `-2`, `-3`... if taken; the node type, e.g. `endflow`, when the label has no usable letters) and appends it to the node's line in the `.flowscript` text. This is the only time the app edits the chart text. An attached file gets `<id>-file` from its node.
 
 ### 3.5 In the web app
 
 - The input page has a "Style (.flowstyle)" box under the chart text, and an "Open" button that loads a `.flowscript` and/or `.flowstyle` file.
-- On the chart page, **Save** downloads `name.flowscript` and `name.flowstyle` and writes both back to the input page.
+- On the chart page, every move or connection change is written at once to the browser session (the chart text and style), so switching page tabs or going back to the input page keeps it.
+- **Undo** / **Redo** (toolbar, Ctrl/⌘+Z, Ctrl+Y or ⌘⇧Z) step through these changes, across page tabs. A run of arrow-key nudges counts as one step. Building the chart again from the input page starts a new history.
+- **Save** downloads `name.flowscript` and `name.flowstyle`.
 
 ### 3.6 Missing and stale references
 

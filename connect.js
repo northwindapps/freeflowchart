@@ -115,6 +115,7 @@
             if (pendingFrom.el === el) { clearPending(); return; }
             addManual(pendingFrom.el, pendingFrom.side, el, side);
             clearPending();
+            fireChange();
         }
     }
 
@@ -130,7 +131,12 @@
             e.preventDefault();
             svg.removeChild(path);
             connections = connections.filter(function (c) { return c.path !== path; });
+            fireChange();
         });
+    }
+
+    function fireChange() {
+        document.dispatchEvent(new CustomEvent('fs:change', { detail: { kind: 'connect' } }));
     }
 
     function clearPending() {
@@ -304,6 +310,13 @@
     window._addConnNode = addDots;
     window._addManualConnection = addManual;
     window._connElFor = function (li) { return getConnEl(li.id); };
+    window._removeManualConns = function () {
+        connections = connections.filter(function (c) {
+            if (!c.manual) return true;
+            if (c.path.parentNode) svg.removeChild(c.path);
+            return false;
+        });
+    };
     window._getConnections = function () { return connections.slice(); };
 
     window._removeConnsFor = function (el) {

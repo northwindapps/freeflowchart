@@ -698,6 +698,7 @@
                     sessionStorage.setItem('srcText', ev.target.result);
                     sessionStorage.setItem('style', '');
                     sessionStorage.setItem('srcFrom', 'ta');
+                    sessionStorage.removeItem('fsHistory');   // new chart: no undo history
                     sessionStorage.setItem('srcName', file.name.replace(/\.[^.]*$/, ''));
                     window.location.href = './chart.html';
                 };

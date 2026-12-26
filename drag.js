@@ -18,6 +18,11 @@ function enableDrag() {
 
 var selectedNodes = [];
 
+// Tell flowstyle.js that the layout changed (it records undo history).
+function fireChange(kind) {
+    document.dispatchEvent(new CustomEvent('fs:change', { detail: { kind: kind } }));
+}
+
 function nodeVisual(li) {
     if (li.classList.contains('d')) return li.querySelector('.diamond') || li;
     return li.querySelector(NODE_SELECTOR) || li;
@@ -116,6 +121,7 @@ function enableAreaSelect() {
             li.style.top = ((parseFloat(li.style.top) || 0) + d[1]) + 'px';
             li.dataset.fsMoved = '1';
         });
+        fireChange('nudge');
     });
 }
 
@@ -173,6 +179,7 @@ function makeDraggable(el) {
             g.el.style.zIndex = '';
             if (didMove) g.el.dataset.fsMoved = '1';   // saved by flowstyle.js
         });
+        if (didMove) fireChange('move');
     });
 
     // Block modal click handler from firing after a drag or a shift-toggle

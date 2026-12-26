@@ -13,6 +13,7 @@ function build(taId, styleText) {
     sessionStorage.setItem('srcText', text);
     sessionStorage.setItem('style', styleText || '');
     sessionStorage.setItem('srcFrom', taId);
+    sessionStorage.removeItem('fsHistory');   // new chart: no undo history
     if (taId !== 'ta') sessionStorage.removeItem('srcName');
     window.location.href = './chart.html';
 }
