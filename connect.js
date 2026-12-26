@@ -113,21 +113,24 @@
             svg.appendChild(tempPath);
         } else {
             if (pendingFrom.el === el) { clearPending(); return; }
-            var path = makePath(false);
-            svg.appendChild(path);
-
-            var conn = { from: pendingFrom.el, fromSide: pendingFrom.side, to: el, toSide: side, path: path };
-            connections.push(conn);
-
-            path.style.pointerEvents = 'stroke';
-            path.addEventListener('contextmenu', function (e) {
-                e.preventDefault();
-                svg.removeChild(path);
-                connections = connections.filter(function (c) { return c.path !== path; });
-            });
-
+            addManual(pendingFrom.el, pendingFrom.side, el, side);
             clearPending();
         }
+    }
+
+    // A connection the user drew (or one loaded from a .flowstyle file).
+    // Saved by flowstyle.js; right-click deletes it.
+    function addManual(fromEl, fromSide, toEl, toSide) {
+        var path = makePath(false);
+        svg.appendChild(path);
+        connections.push({ from: fromEl, fromSide: fromSide, to: toEl, toSide: toSide, path: path, manual: true });
+
+        path.style.pointerEvents = 'stroke';
+        path.addEventListener('contextmenu', function (e) {
+            e.preventDefault();
+            svg.removeChild(path);
+            connections = connections.filter(function (c) { return c.path !== path; });
+        });
     }
 
     function clearPending() {
@@ -299,6 +302,8 @@
     }
 
     window._addConnNode = addDots;
+    window._addManualConnection = addManual;
+    window._connElFor = function (li) { return getConnEl(li.id); };
     window._getConnections = function () { return connections.slice(); };
 
     window._removeConnsFor = function (el) {

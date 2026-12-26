@@ -29,7 +29,9 @@ The user types pseudo-code into a `<textarea>`. On "Build Chart":
 
 4. **`drag.js`** — Makes `p.process`, `li.d` (diamond), and `div.endflow` nodes draggable via the Pointer Events API. Converts relative-positioned elements to absolute on first drag.
 
-5. **`connect.js`** — Overlays a fixed SVG layer. Hoverable dots appear on chart nodes; clicking two dots draws an SVG `<line>` connection between them. Right-click a connection line to delete it. Uses `requestAnimationFrame` to keep line endpoints updated as nodes are dragged.
+5. **`flowstyle.js`** — Loads after `connect.js`. Applies the `.flowstyle` text (sessionStorage `"style"`, a CSS subset: `#id { x; y }`, styles, `#a:side -> #b:side`) to the nodes, and the toolbar Save button writes positions and manual connections back, adding `#id`s to the chart text when needed. Spec: `docs/flowscript-format.md`. `flowscript.js` holds the shared tokenizer and `#id`/`.class` selector parsing.
+
+6. **`connect.js`** — Overlays a fixed SVG layer. Hoverable dots appear on chart nodes; clicking two dots draws an SVG `<line>` connection between them. Right-click a connection line to delete it. Uses `requestAnimationFrame` to keep line endpoints updated as nodes are dragged.
 
 ## DSL Reserved Words
 
@@ -46,4 +48,4 @@ The user types pseudo-code into a `<textarea>`. On "Build Chart":
 | `none` | Spacer (extends a lane with connector lines, no process box) |
 | `pagebreak <name>` | Start a new, independent page (sheet). Top level only; `chart.html?page=N` shows page N with sheet tabs |
 
-Non-reserved words between keywords become process node labels.
+Non-reserved words between keywords become process node labels. A node line may end with `#id` and `.class` selectors (e.g. `charge card #charge .money`), which are stripped from the label.

@@ -114,6 +114,7 @@ function enableAreaSelect() {
             ensureAbsolute(li);
             li.style.left = ((parseFloat(li.style.left) || 0) + d[0]) + 'px';
             li.style.top = ((parseFloat(li.style.top) || 0) + d[1]) + 'px';
+            li.dataset.fsMoved = '1';
         });
     });
 }
@@ -168,7 +169,10 @@ function makeDraggable(el) {
 
     el.addEventListener('pointerup', function() {
         el.style.cursor = 'grab';
-        group.forEach(function(g) { g.el.style.zIndex = ''; });
+        group.forEach(function(g) {
+            g.el.style.zIndex = '';
+            if (didMove) g.el.dataset.fsMoved = '1';   // saved by flowstyle.js
+        });
     });
 
     // Block modal click handler from firing after a drag or a shift-toggle

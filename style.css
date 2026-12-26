@@ -48,7 +48,7 @@ html,body{
     width: 0;
     height: 0;
     border: 110px solid transparent;
-    border-bottom: 65px solid gainsboro;
+    border-bottom: 65px solid var(--fs-fill, gainsboro);
     position: relative;
     top: -25px;
 }
@@ -61,7 +61,7 @@ html,body{
     width: 0;
     height: 0;
     border: 110px solid transparent;
-    border-top: 66px solid gainsboro;
+    border-top: 66px solid var(--fs-fill, gainsboro);
 }
 
 .line{
@@ -340,8 +340,8 @@ li.half div.endflow {
     left: -1px;
     right: -1px;
     height: 40px;
-    background: #bdd9ff;
-    border: 1px solid #6ab0ff;
+    background: var(--fs-fill, #bdd9ff);
+    border: 1px solid var(--fs-border, #6ab0ff);
     border-radius: 50%;
     z-index: 1;
 }
@@ -352,8 +352,8 @@ li.half div.endflow {
     left: -1px;
     right: -1px;
     height: 40px;
-    background: #e8f4ff;
-    border: 1px solid #6ab0ff;
+    background: var(--fs-fill, #e8f4ff);
+    border: 1px solid var(--fs-border, #6ab0ff);
     border-radius: 50%;
 }
 .proc-db-label {
@@ -486,8 +486,8 @@ li.d .conn-dot-right  { top: 146px; }
 /* if2: yes=bottom, no=right — swap y/n label positions + distinct color */
 li.d.if2 .y { right: 65px;  top: auto; bottom: 75px; }
 li.d.if2 .n { right: -32px; bottom: auto; top: 116px; }
-li.d.if2 .diamond          { border-bottom-color: #a8d0ff; }
-li.d.if2 .diamond::after   { border-top-color: #a8d0ff; }
+li.d.if2 .diamond          { border-bottom-color: var(--fs-fill, #a8d0ff); }
+li.d.if2 .diamond::after   { border-top-color: var(--fs-fill, #a8d0ff); }
 /* --- sheet tabs (pagebreak pages) --- */
 body.has-sheet-tabs { padding-bottom: 48px; }
 .sheet-tabs {
