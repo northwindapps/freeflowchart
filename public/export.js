@@ -13,13 +13,16 @@
 
     function run(btn, fn) {
         if (!window.html2canvas) { alert('Export library failed to load. Check your connection.'); return; }
+        if (window._clearSelection) window._clearSelection();
         var label = btn.textContent;
         btn.disabled = true;
         btn.textContent = 'Exporting…';
+        if (window.FSLabels) window.FSLabels.expand();   // full label text, no "…"
         fn().catch(function (err) {
             console.error(err);
             alert('Export failed: ' + err.message);
         }).then(function () {
+            if (window.FSLabels) window.FSLabels.collapse();
             btn.disabled = false;
             btn.textContent = label;
         });
@@ -74,7 +77,7 @@
             windowHeight: document.documentElement.scrollHeight,
             ignoreElements: function (el) {
                 return el.id === 'conn-svg' ||
-                       (el.classList && (el.classList.contains('toolbar') || el.classList.contains('conn-dot') || el.classList.contains('sheet-tabs')));
+                       (el.classList && (el.classList.contains('toolbar') || el.classList.contains('conn-dot') || el.classList.contains('sheet-tabs') || el.classList.contains('sidebar')));
             }
         });
 

@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>FlowScript – Builder</title>
     <link rel="stylesheet" href="style.css">
+    <script src="./flowscript.js"></script>
     <script src="./drag.js"></script>
     <script src="./connect.js"></script>
     <style>
@@ -683,28 +684,6 @@
             });
 
             // --- load ---
-            function parseDSL(text) {
-                var reserved = ['endprocess','endthen','endelse','endflow','endif','if2','if','then','else','none'];
-                var tokens = [];
-                text.split('\n').forEach(function (line) {
-                    var t = line.trim();
-                    if (!t) return;
-                    var matched = false;
-                    for (var i = 0; i < reserved.length; i++) {
-                        var rw = reserved[i];
-                        if (t === rw) { tokens.push(rw); matched = true; break; }
-                        if (t.indexOf(rw + ' ') === 0) {
-                            tokens.push(rw);
-                            tokens.push(t.slice(rw.length + 1));
-                            matched = true;
-                            break;
-                        }
-                    }
-                    if (!matched) tokens.push(t);
-                });
-                return tokens;
-            }
-
             document.getElementById('btn-load').addEventListener('click', function () {
                 document.getElementById('load-file-input').click();
             });
@@ -713,8 +692,14 @@
                 if (!file) return;
                 var reader = new FileReader();
                 reader.onload = function (ev) {
-                    var tokens = parseDSL(ev.target.result);
-                    sessionStorage.setItem('src', JSON.stringify(tokens));
+                    var r = FlowScript.tokenize(ev.target.result);
+                    sessionStorage.setItem('src', JSON.stringify(r.tokens));
+                    sessionStorage.setItem('srcLines', JSON.stringify(r.lines));
+                    sessionStorage.setItem('srcText', ev.target.result);
+                    sessionStorage.setItem('style', '');
+                    sessionStorage.setItem('srcFrom', 'ta');
+                    sessionStorage.removeItem('fsHistory');   // new chart: no undo history
+                    sessionStorage.setItem('srcName', file.name.replace(/\.[^.]*$/, ''));
                     window.location.href = './chart.html';
                 };
                 reader.readAsText(file);
