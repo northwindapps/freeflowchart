@@ -33,7 +33,9 @@ The user types pseudo-code into a `<textarea>`. On "Build Chart":
 
 6. **`sidebar.js`** — Left editor sidebar on the chart page (toggle: toolbar "Editor"; open state in localStorage `"fsSidebarOpen"`). Edits the chart text and `.flowstyle`; Build (Ctrl/Cmd+Enter) calls `FlowStyle.build()`, which records an undo step, then reloads. Undo across a rebuild also reloads, since the chart's structure differs.
 
-7. **`connect.js`** — Overlays a fixed SVG layer. Hoverable dots appear on chart nodes; clicking two dots draws an SVG `<line>` connection between them. Right-click a connection line to delete it. Uses `requestAnimationFrame` to keep line endpoints updated as nodes are dragged.
+7. **`labels.js`** / **`colors.js`** — Long labels are clamped with an ellipsis and shown in full in an instant tooltip and in exports. Toolbar Fill/Text colour buttons with a palette call `FlowStyle.setNodeStyle()` on the selection (`window._getSelection()` from `drag.js`; a click selects a node).
+
+8. **`connect.js`** — Overlays a fixed SVG layer. Hoverable dots appear on chart nodes; clicking two dots draws an SVG `<line>` connection between them. Right-click a connection line to delete it. Uses `requestAnimationFrame` to keep line endpoints updated as nodes are dragged.
 
 ## DSL Reserved Words
 

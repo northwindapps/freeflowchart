@@ -14,6 +14,7 @@
     <script src="./connect.js"></script>
     <script src="./flowstyle.js"></script>
     <script src="./sidebar.js"></script>
+    <script src="./colors.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <script src="./export.js"></script>
@@ -45,6 +46,12 @@
         <button class="tool-btn" id="btn-connect">&#9135; Connect</button>
         <button class="tool-btn" id="btn-undo" title="Undo (Ctrl+Z / &#8984;Z)" disabled>&#8630; Undo</button>
         <button class="tool-btn" id="btn-redo" title="Redo (Ctrl+Y / &#8984;&#8679;Z)" disabled>&#8631; Redo</button>
+        <span class="tool-split" title="Fill color">
+            <button class="tool-btn" id="btn-fill" title="Fill color: applies to the selected elements">&#9635;<i class="tool-swatch" id="fill-swatch"></i></button><button class="tool-btn tool-caret" id="btn-fill-menu" title="Choose fill color">&#9662;</button>
+        </span>
+        <span class="tool-split" title="Text color">
+            <button class="tool-btn" id="btn-text" title="Text color: applies to the selected elements"><b>A</b><i class="tool-swatch" id="text-swatch"></i></button><button class="tool-btn tool-caret" id="btn-text-menu" title="Choose text color">&#9662;</button>
+        </span>
         <label class="tool-btn" style="cursor:default;">
             <input type="range" id="scale-slider" min="0.1" max="1.0" step="0.05" value="1.0" style="width:100px;vertical-align:middle;">
             <span id="scale-label" style="font-size:12px;margin-left:4px;">100%</span>

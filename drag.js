@@ -43,6 +43,7 @@ function toggleSelected(li) {
 }
 
 window._clearSelection = function() { setSelected([]); };
+window._getSelection = function() { return selectedNodes.slice(); };
 
 function ensureAbsolute(el) {
     if (getComputedStyle(el).position !== 'absolute') {
@@ -64,7 +65,7 @@ function enableAreaSelect() {
     document.addEventListener('pointerdown', function(e) {
         if (e.button !== 0 || document.body.dataset.mode === 'connect') return;
         var t = e.target;
-        if (t.closest('[data-draggable]') || t.closest('.toolbar') || t.closest('.sheet-tabs') || t.closest('.sidebar') ||
+        if (t.closest('[data-draggable]') || t.closest('.toolbar') || t.closest('.sheet-tabs') || t.closest('.sidebar') || t.closest('.color-pop') ||
             t.closest('.modal') || t.tagName === 'INPUT' || t.tagName === 'BUTTON' ||
             t.tagName === 'A' || t.isContentEditable) return;
 
@@ -143,7 +144,7 @@ function makeDraggable(el) {
             toggleSelected(el);
             toggled = true;
         } else if (selectedNodes.indexOf(el) < 0) {
-            setSelected([]);
+            setSelected([el]);   // a click selects the node, like a cell in Excel
         }
 
         // Move the whole selection when grabbing one of its nodes.
@@ -180,6 +181,8 @@ function makeDraggable(el) {
             if (didMove) g.el.dataset.fsMoved = '1';   // saved by flowstyle.js
         });
         if (didMove) fireChange('move');
+        // A click (no drag) inside a multi-selection selects just that node.
+        else if (!toggled && selectedNodes.length > 1 && selectedNodes.indexOf(el) >= 0) setSelected([el]);
     });
 
     // Block modal click handler from firing after a drag or a shift-toggle

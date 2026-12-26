@@ -543,10 +543,13 @@ li.selected p.process,
 li.selected div.endflow,
 li.selected .proc-doc,
 li.selected .proc-file,
-li.selected .proc-db,
-li.d.selected .diamond {
+li.selected .proc-db {
     outline: 2px solid #3b82f6;
     outline-offset: 3px;
+}
+/* the diamond is drawn with borders, so an outline would be a box: glow the shape */
+li.d.selected .diamond {
+    filter: drop-shadow(0 0 1.5px #3b82f6) drop-shadow(0 0 1.5px #3b82f6) drop-shadow(0 0 1px #3b82f6);
 }
 
 /* Left editor sidebar (sidebar.js) */
@@ -621,3 +624,50 @@ body.fs-exporting .fs-clamp { display: block; overflow: visible; -webkit-line-cl
     pointer-events: none;
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
 }
+
+/* Fill / text colour tools (colors.js) */
+.tool-split { display: inline-flex; }
+.tool-split .tool-btn { position: relative; padding: 6px 10px 9px; }
+.tool-split .tool-btn:first-child { border-radius: 4px 0 0 4px; }
+.tool-split .tool-caret { border-left: none; border-radius: 0 4px 4px 0; padding: 6px 5px; font-size: 10px; }
+.tool-swatch {
+    position: absolute;
+    left: 7px; right: 7px; bottom: 4px;
+    height: 4px;
+    border: 1px solid rgba(0, 0, 0, 0.15);
+}
+.color-pop {
+    display: none;
+    position: fixed;
+    z-index: 1200;
+    padding: 8px;
+    background: white;
+    border: 1px solid #ccc;
+    border-radius: 6px;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.15);
+    font: 12px system-ui, -apple-system, sans-serif;
+    width: 236px;
+}
+.cp-title { font-weight: 600; color: #555; margin-bottom: 6px; }
+.cp-none {
+    width: 100%;
+    margin-bottom: 6px;
+    padding: 4px;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+    background: #fafafa;
+    cursor: pointer;
+    text-align: left;
+}
+.cp-none:hover { background: #eef4ff; }
+.cp-grid { display: grid; grid-template-columns: repeat(10, 1fr); gap: 3px; }
+.cp-swatch {
+    width: 19px; height: 19px;
+    border: 1px solid rgba(0, 0, 0, 0.2);
+    border-radius: 2px;
+    cursor: pointer;
+    padding: 0;
+}
+.cp-swatch:hover { outline: 2px solid #4a9eff; outline-offset: 1px; }
+.cp-custom { display: flex; align-items: center; justify-content: space-between; margin-top: 8px; color: #333; cursor: pointer; }
+.cp-custom input { width: 32px; height: 22px; border: none; padding: 0; background: none; cursor: pointer; }

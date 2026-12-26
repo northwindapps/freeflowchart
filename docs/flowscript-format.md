@@ -117,6 +117,7 @@ Positions and connections refer to nodes by `#id` only. When the user moves or c
 - The input page has a "Style (.flowstyle)" box under the chart text, and an "Open" button that loads a `.flowscript` and/or `.flowstyle` file.
 - On the chart page, every move or connection change is written at once to the browser session (the chart text and style), so switching page tabs or going back to the input page keeps it.
 - **Undo** / **Redo** (toolbar, Ctrl/⌘+Z, Ctrl+Y or ⌘⇧Z) step through these changes, across page tabs. A run of arrow-key nudges counts as one step. Building the chart again from the input page starts a new history.
+- The toolbar's **Fill** and **Text** colour buttons set `fill` / `text` in each selected node's own `#id` rule (giving the node an ID first if needed). "No fill" / "Automatic" removes the property, and a rule left empty is removed. Each use is one undo step.
 - **Save** downloads `name.flowscript` and `name.flowstyle`.
 
 ### 3.6 Missing and stale references
