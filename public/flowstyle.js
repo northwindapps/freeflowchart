@@ -122,13 +122,29 @@
         return document.querySelector('#main > li[data-fs-id="' + id + '"]');
     }
 
-    // Apply checked values as single style properties, never as CSS text.
-    function applyStyle(li, type, props) {
+    function styleTargets(li, type) {
         var box = type === 'diamond' ? li.querySelector('.diamond')
                 : li.querySelector('.proc-doc, p.process, .proc-file, .proc-db, .endflow');
-        if (!box) return;
         var textEl = type === 'diamond' ? li.querySelector('.d-body')
                    : type === 'endflow' ? li.querySelector('.endflow-label') : box;
+        return { box: box, textEl: textEl };
+    }
+
+    // Back to the stylesheet's look, before the style file is applied again.
+    function clearStyle(li, type) {
+        var t = styleTargets(li, type);
+        if (!t.box) return;
+        ['background-color', 'border-color', 'border-width', 'border-style', '--fs-fill', '--fs-border'].forEach(function (p) {
+            t.box.style.removeProperty(p);
+        });
+        t.textEl.style.removeProperty('color');
+        t.textEl.style.removeProperty('font-weight');
+    }
+
+    // Apply checked values as single style properties, never as CSS text.
+    function applyStyle(li, type, props) {
+        var t = styleTargets(li, type), box = t.box, textEl = t.textEl;
+        if (!box) return;
         Object.keys(props).forEach(function (k) {
             var v = props[k];
             if (k === 'text') { textEl.style.color = v; return; }
@@ -146,7 +162,9 @@
         });
     }
 
-    function apply(items) {
+    // opts.positions / opts.conns: false to apply only the styles.
+    function apply(items, opts) {
+        opts = opts || {};
         var allIds = window._fsAllIds || {};
         items.forEach(function (it) {
             if (it.type !== 'rule') return;
@@ -192,17 +210,18 @@
                 });
             });
 
-            if (x !== null || y !== null) {
+            if (opts.positions !== false && (x !== null || y !== null)) {
                 li.style.position = 'absolute';
                 if (x !== null) li.style.left = x + 'px';
                 if (y !== null) li.style.top = y + 'px';
                 li.dataset.fsMoved = '1';
             }
+            clearStyle(li, type);
             applyStyle(li, type, style);
         });
 
         items.forEach(function (it) {
-            if (it.type !== 'conn') return;
+            if (it.type !== 'conn' || opts.conns === false) return;
             var a = liById(it.from), b = liById(it.to);
             if (!a || !b) {
                 if (!allIds[it.from] || !allIds[it.to]) console.warn('flowstyle: connection to unknown node #' + (allIds[it.from] ? it.to : it.from));
@@ -217,6 +236,7 @@
     // ---- save ---------------------------------------------------------------
 
     var model = [];
+    var pendingEdits = {};   // line → generated ID, written to the text by compute()
 
     // Give a node an ID the first time it is saved, generated from its label,
     // and remember to add it to its line in the chart text (spec 3.3).
@@ -261,11 +281,35 @@
         });
     }
 
+    // Fill or text colour from the toolbar: set (or, with null, remove) one
+    // property in each selected node's own #id rule. One undo step.
+    function setNodeStyle(lis, prop, value) {
+        if (value !== null && !CHECK[prop](value)) return;
+        lis.forEach(function (li) {
+            if (!typeOf(li)) return;
+            var id = ensureId(li, pendingEdits);
+            if (!id) return;
+            var rule = model.filter(function (it) { return it.type === 'rule' && it.sels.length === 1 && it.sels[0] === '#' + id; })[0];
+            if (!rule) {
+                if (value === null) return;
+                rule = { type: 'rule', sels: ['#' + id], props: [] };
+                model.push(rule);
+            }
+            rule.props = rule.props.filter(function (p) { return p[0] !== prop; });
+            if (value !== null) rule.props.push([prop, value]);
+        });
+        // A rule left empty by "No color" goes away.
+        model = model.filter(function (it) { return it.type !== 'rule' || it.props.length; });
+        apply(model, { positions: false, conns: false });
+        commit('style');
+    }
+
     // Fold the current page's moved nodes and manual connections into the
     // model. Returns the new style text, chart text and the IDs it added.
     function compute() {
         var allIds = window._fsAllIds || {};
-        var lineEdits = {}, skipped = 0;
+        var lineEdits = pendingEdits, skipped = 0;
+        pendingEdits = {};
 
         nodeLis().forEach(function (li) {
             if (!li.dataset.fsMoved) return;
@@ -378,13 +422,10 @@
     }
 
     // What has to match for restore() to work in place: the chart text without
-    // selectors, and the style rules without positions and connections.
+    // selectors. IDs, classes, positions, styles and connections are redone.
     function shape(st) {
         var toks = FlowScript.tokenize(st.text).tokens.map(function (t) { return FlowScript.splitSelectors(t).text; });
-        var rules = parse(st.style).filter(function (it) { return it.type === 'rule'; }).map(function (it) {
-            return [it.sels, it.props.filter(function (p) { return p[0] !== 'x' && p[0] !== 'y'; })];
-        }).filter(function (r) { return r[1].length; });
-        return JSON.stringify([toks, rules]);
+        return JSON.stringify(toks);
     }
 
     // Let the sidebar know the chart text or style changed.
@@ -413,8 +454,9 @@
         nodeLis().forEach(function (li) {
             if (li.dataset.fsLine === undefined) return;
             var old = li.dataset.fsId;
-            var id = FlowScript.splitSelectors(lines[li.dataset.fsLine] || '').id;
+            var sel = FlowScript.splitSelectors(lines[li.dataset.fsLine] || ''), id = sel.id;
             if (id) { li.dataset.fsId = id; allIds[id] = true; } else delete li.dataset.fsId;
+            if (sel.classes.length) li.dataset.fsClass = sel.classes.join(' '); else delete li.dataset.fsClass;
             if (old && old !== id) delete allIds[old];
         });
         nodeLis().forEach(function (li) {
@@ -494,5 +536,6 @@
         updateButtons();
     });
 
-    window.FlowStyle = { parse: parse, serialize: serialize, build: build, current: current };
+    window.FlowStyle = { parse: parse, serialize: serialize, build: build, current: current,
+                         setNodeStyle: setNodeStyle, status: status };
 })();
