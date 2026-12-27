@@ -10,7 +10,7 @@ It's free, there's nothing to install, and you don't need an account.
 
 ## Features
 
-- **Text in, chart out.** One step per line. Decisions, branches, database and document
+- **Text in, chart out.** One step per line. Decisions, branches, loops, database and document
   nodes, end points, and several pages (sheets) in one chart.
 - **Edit beside the chart.** Change the text in the sidebar and press Ctrl/⌘+Enter to rebuild.
 - **Tidy by hand.** Drag nodes, draw extra connections, set fill and text colours from the
@@ -58,6 +58,7 @@ with a keyword becomes a process box.
 | `then` / `endthen` | Start / end the "yes" branch |
 | `else` / `endelse` | Start / end the "no" branch |
 | `endif` | Close an if block |
+| `while <question>` / `endwhile` | Loop: the steps between them repeat while the answer is "yes"; "no" continues after `endwhile` |
 | `endflow [label]` | End of the flow (a circle), with an optional label beneath it |
 | `db <name>` | Database cylinder |
 | `file <name>` | Document node |
@@ -65,6 +66,21 @@ with a keyword becomes a process box.
 | `none` | Spacer: an empty branch, drawn as a connector |
 | `pagebreak [name]` | Start a new, independent page (sheet) |
 | `endprocess` | No-op, kept for compatibility |
+
+### Loops
+
+```
+while orders left?
+  take next order
+  ship order
+endwhile
+send report
+endflow
+```
+
+`endwhile` draws the line back to the check. Loops can be nested and can contain `if` blocks;
+an `endflow` inside a loop leaves it for good. Because `while` is a keyword, a step can't start
+with that word (write `While` or reword it).
 
 ### Multiple flows
 

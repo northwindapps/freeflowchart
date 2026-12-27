@@ -24,6 +24,7 @@ function getSrc3() { build('ta3'); }
 function getSrc4() { build('ta4'); }
 function getSrc5() { build('ta5'); }
 function getSrc6() { build('ta6'); }
+function getSrc7() { build('ta7'); }
 
 // Open a .flowscript and/or .flowstyle file into the main editor.
 function openFiles(files) {

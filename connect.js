@@ -82,7 +82,7 @@
             var path = makePath(false);
             svg.appendChild(path);
             connections.push({ from: fromEl, fromSide: c.fromSide, to: toEl, toSide: c.toSide, path: path,
-                               file: /^__f/.test(String(c.fromId)) });
+                               file: /^__f/.test(String(c.fromId)), loop: c.loop, drop: c.drop });
         });
     }
 
@@ -174,7 +174,7 @@
     // Connection lines are straight horizontal/vertical segments between side
     // midpoints. export.js draws the same path data and takes the arrow
     // direction from the last segment.
-    function orthoD(x1, y1, s1, x2, y2, s2, yb) {
+    function orthoD(x1, y1, s1, x2, y2, s2, yb, drop) {
         var sc = window._chartScale || 1, st = 20 * sc, gap = 60 * sc;
         var pts = [[x1, y1]];
         var fwd = isForward(x1, y1, s1, x2, y2, s2);
@@ -210,11 +210,40 @@
         } else {
             if (fwd) pts.push([x1, y2]);
             else {
-                var ay2 = y1 + (s1 === 'bottom' ? st : -st), bx2 = x2 + (s2 === 'right' ? st : -st);
+                var ay2 = y1 + (s1 === 'bottom' ? drop || st : -st), bx2 = x2 + (s2 === 'right' ? st : -st);
                 pts.push([x1, ay2], [bx2, ay2], [bx2, y2]);
             }
         }
         pts.push([x2, y2]);
+        return pathD(pts);
+    }
+
+    // The way back to a loop's check: out of the node, up beside it, then over the
+    // row and down into the check. Outer loops (higher level) run further up.
+    function loopD(c, p1, p2) {
+        var sc = window._chartScale || 1;
+        var r = c.from.getBoundingClientRect();
+        var top = Math.min(rowTop(c.to), rowTop(c.from)) - (20 + 15 * c.loop) * sc;
+        var pts = [p1];
+        if (c.fromSide === 'bottom') {
+            // a diamond's "no": its right side is taken, so go up on the left
+            var gx = r.left - 40 * sc, by = p1[1] + 20 * sc;
+            pts.push([p1[0], by], [gx, by], [gx, top]);
+        } else {
+            // halfway to the next column, clear of a "yes" label there
+            var rx = p1[0] + 50 * sc;
+            pts.push([rx, p1[1]], [rx, top]);
+        }
+        pts.push([p2[0], top], p2);
+        return pathD(pts);
+    }
+
+    // Top of the boxes in an element's row; a diamond's tip is 5px below it.
+    function rowTop(el) {
+        return edgePt(el, 'top')[1] - (el.classList.contains('d') ? 5 * (window._chartScale || 1) : 0);
+    }
+
+    function pathD(pts) {
         var d = '';
         pts.forEach(function (p, i) {
             if (i > 0 && p[0] === pts[i - 1][0] && p[1] === pts[i - 1][1]) return;
@@ -272,12 +301,14 @@
 
     function tick() {
         var sw = 1.5 * (window._chartScale || 1);
-        var gap = 60 * (window._chartScale || 1);
+        var sc = window._chartScale || 1;
+        // How far below the row a "no" line runs; deeper around nested loops.
+        function dropOf(c) { return (60 + 20 * (c.drop || 0)) * sc; }
         var pts = connections.map(function (c) {
             var sides = c.file ? fileSides(c) : [c.fromSide, c.toSide];
             var p1 = edgePt(c.from, sides[0]), p2 = edgePt(c.to, sides[1]);
             var bb = sides[0] === 'bottom' && sides[1] === 'bottom';
-            return { p1: p1, p2: p2, s1: sides[0], s2: sides[1], bb: bb, yb: bb ? Math.max(p1[1], p2[1]) + gap : undefined };
+            return { p1: p1, p2: p2, s1: sides[0], s2: sides[1], bb: bb, yb: bb ? Math.max(p1[1], p2[1]) + dropOf(c) : undefined };
         });
         // Bottom-to-bottom lines that share a node (chained ifs) run at one
         // depth, so they form one straight line instead of small steps.
@@ -296,7 +327,8 @@
         }
         connections.forEach(function (c, k) {
             var q = pts[k];
-            c.path.setAttribute('d', orthoD(q.p1[0], q.p1[1], q.s1, q.p2[0], q.p2[1], q.s2, q.yb));
+            c.path.setAttribute('d', c.loop !== undefined ? loopD(c, q.p1, q.p2)
+                : orthoD(q.p1[0], q.p1[1], q.s1, q.p2[0], q.p2[1], q.s2, q.yb, c.drop !== undefined ? dropOf(c) : 0));
             c.path.setAttribute('stroke-width', sw);
         });
         if (pendingFrom && tempPath) {

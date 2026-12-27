@@ -16,6 +16,8 @@ window.addEventListener('DOMContentLoaded', function () {
     var pendingNoPathExits = [];  // implicit-endif diamond "no" exits → drain on very next node
     var diamondHadElse = {};      // diamondId -> true when an else was seen for it
 
+    var loopStack = [];           // open while blocks: { id, lane }
+
     function gx(L) { return curX[L] || 0; }
     function gy(L) { return (laneY[L] !== undefined ? laneY[L] : L * ROW_H + sectionBaseY) + TOP_BUFFER; }
     function advance(L) { curX[L] = gx(L) + NODE_W + H_GAP; }
@@ -26,7 +28,7 @@ window.addEventListener('DOMContentLoaded', function () {
     // A diamond's bottom tip is one of its own exits, so a merge enters a
     // diamond at its left tip, joining the line that already arrives there.
     function exitEntrySide(ex, L, id) {
-        if (tokens[id] === 'if' || tokens[id] === 'if2') return 'left';
+        if (tokens[id] === 'if' || tokens[id] === 'if2' || tokens[id] === 'while') return 'left';
         if (ex.fromSide === 'bottom') return 'bottom';
         if (ex.y !== undefined && ex.y > gy(L)) return 'bottom';
         return 'left';
@@ -34,14 +36,12 @@ window.addEventListener('DOMContentLoaded', function () {
 
     function connectToPrev(L, id) {
         // Diamond "no" chain exits: drain onto the very next node (connects chained ifs)
-        pendingNoPathExits.forEach(function (ex) {
-            autoConns.push({ fromId: ex.fromId, fromSide: ex.fromSide, toId: id, toSide: exitEntrySide(ex, L, id) });
+        pendingNoPathExits.concat(pendingExits).forEach(function (ex) {
+            var c = { fromId: ex.fromId, fromSide: ex.fromSide, toId: id, toSide: exitEntrySide(ex, L, id) };
+            if (ex.fromSide === 'bottom' && dropLevel[ex.fromId] !== undefined) c.drop = dropLevel[ex.fromId];
+            autoConns.push(c);
         });
         pendingNoPathExits = [];
-
-        pendingExits.forEach(function (ex) {
-            autoConns.push({ fromId: ex.fromId, fromSide: ex.fromSide, toId: id, toSide: exitEntrySide(ex, L, id) });
-        });
         pendingExits = [];
 
         if (pendingBranch) {
@@ -104,14 +104,14 @@ window.addEventListener('DOMContentLoaded', function () {
         if (isPageName[i] && tokens[i - 1] === 'pagebreak') { pageOfTok[i] = -1; continue; }
         if (t === 'pagebreak') {
             pageOfTok[i] = -1;
-            if (depth > 0) { console.warn('pagebreak inside an if block is ignored'); continue; }
+            if (depth > 0) { console.warn('pagebreak inside an if or while block is ignored'); continue; }
             pg++;
             pageNames[pg] = isPageName[i + 1] ? tokens[i + 1].trim() : '';
             pageUsed[pg] = false;
             continue;
         }
-        if (t === 'if' || t === 'if2') depth++;
-        if (t === 'endif') depth = Math.max(0, depth - 1);
+        if (t === 'if' || t === 'if2' || t === 'while') depth++;
+        if (t === 'endif' || t === 'endwhile') depth = Math.max(0, depth - 1);
         pageOfTok[i] = pg;
         if (t.trim() !== 'none' && t.trim() !== 'endprocess') pageUsed[pg] = true;
     }
@@ -125,6 +125,25 @@ window.addEventListener('DOMContentLoaded', function () {
     window._pages = visiblePages.map(function (p, k) { return pageNames[p] || 'Page ' + (k + 1); });
     window._page = activeIdx;
     if (window._pages.length > 1) buildSheetTabs(window._pages, activeIdx);
+
+    // Line levels, so the lines of nested loops run beside each other instead of on
+    // top of each other. loopLevel[id]: how many loops are nested in a while (its
+    // return line, above the row). dropLevel[id]: the same for the "no" line below
+    // the row, counting ifs too; only set for loops and for ifs that contain one.
+    var loopLevel = {}, dropLevel = {}, open = [];
+    for (var i = 0; i < tokens.length; i++) {
+        var t = tokens[i];
+        if (t === 'if' || t === 'if2' || t === 'while') open.push({ id: i, loop: t === 'while', loops: 0, drops: 0 });
+        if ((t !== 'endif' && t !== 'endwhile') || !open.length) continue;
+        if (open[open.length - 1].loop !== (t === 'endwhile')) continue;
+        var b = open.pop(), outer = open[open.length - 1];
+        if (b.loop) loopLevel[b.id] = b.loops;
+        if (b.loop || b.loops) dropLevel[b.id] = b.drops;
+        if (outer) {
+            outer.loops = Math.max(outer.loops, b.loops + (b.loop ? 1 : 0));
+            outer.drops = Math.max(outer.drops, (dropLevel[b.id] || 0) + 1);
+        }
+    }
 
     var laneOf = [], lane = 0;
     for (var i = 0; i < tokens.length; i++) {
@@ -163,6 +182,38 @@ window.addEventListener('DOMContentLoaded', function () {
                 delete laneY[L + 1];
                 diamondX[i] = px;
                 diamondType[i] = 'if2';
+                break;
+            }
+            // A loop: "yes" runs right into the body, which stays in this lane;
+            // endwhile leads back to the check, and "no" goes on after the loop.
+            case 'while': {
+                var label = '', selTok = i;
+                if (tokens[i + 1] && sameLine(i, i + 1)) {
+                    selTok = i + 1;
+                    label = sel[i + 1].text.trim();
+                    tokens[i + 1] = null;
+                }
+                mkDiamond(L, gx(L), label, i, 'while');
+                tagNode(i, selTok, label);
+                advance(L);
+                loopStack.push({ id: i, lane: L });
+                break;
+            }
+            case 'endwhile': {
+                var loop = loopStack[loopStack.length - 1];
+                if (!loop || loop.lane !== L) {
+                    console.warn('FlowScript: endwhile without a matching while is ignored');
+                    break;
+                }
+                loopStack.pop();
+                var backs = pendingNoPathExits.concat(pendingExits);
+                if (lastNodeId[L] !== undefined) backs.push({ fromId: lastNodeId[L], fromSide: 'right' });
+                backs.forEach(function (ex) {
+                    autoConns.push({ fromId: ex.fromId, fromSide: ex.fromSide, toId: loop.id, toSide: 'top', loop: loopLevel[loop.id] || 0 });
+                });
+                pendingNoPathExits = [];
+                pendingExits = [{ fromId: loop.id, fromSide: 'bottom' }];
+                lastNodeId[L] = undefined;
                 break;
             }
             case 'then': {
@@ -221,6 +272,9 @@ window.addEventListener('DOMContentLoaded', function () {
                         lastNodeId[L] = undefined;
                         curX[L] = Math.max(gx(L), gx(L + 1) || 0);
                     }
+                } else if (diamondType[lastDiamondId[L]] === 'if') {
+                    // The branch ended in endflow: still keep later nodes clear of it
+                    curX[L] = Math.max(gx(L), gx(L + 1));
                 }
                 pendingBranch = null;
                 break;
@@ -246,7 +300,7 @@ window.addEventListener('DOMContentLoaded', function () {
                 pendingBranch = null;
                 curX[L] = Math.max(gx(L), gx(L + 1) || 0);
                 // When top-level endif leaves no pending connections, start a new flow section
-                if (L === 0 && pendingExits.length === 0 && pendingNoPathExits.length === 0) {
+                if (L === 0 && !loopStack.length && pendingExits.length === 0 && pendingNoPathExits.length === 0) {
                     sectionBaseY = maxPlacedY + 220;
                     Object.keys(laneY).forEach(function(k) { delete laneY[k]; });
                     curX[0] = 0;
@@ -255,7 +309,7 @@ window.addEventListener('DOMContentLoaded', function () {
             }
             case 'endflow': {
                 var efLabel = tokens[i + 1] || '', efSel = i;
-                if (efLabel && sameLine(i, i + 1) && !['if','if2','else','endif','endthen','endflow','endelse','endprocess','then','none','file','db'].includes(efLabel.trim())) {
+                if (efLabel && sameLine(i, i + 1) && !['if','if2','else','endif','endthen','endflow','endelse','endprocess','then','none','file','db','while','endwhile'].includes(efLabel.trim())) {
                     tokens[i + 1] = null;
                     efSel = i + 1;
                     efLabel = sel[i + 1].text;
@@ -338,6 +392,8 @@ window.addEventListener('DOMContentLoaded', function () {
                 }
         }
     }
+
+    if (loopStack.length) console.warn('FlowScript: while without endwhile; the loop is not closed');
 
     window._autoConns = autoConns;
     mainUL.style.minHeight = (maxPlacedY + 600) + 'px';

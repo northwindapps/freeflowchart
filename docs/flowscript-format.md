@@ -58,10 +58,10 @@ To keep a trailing word like `#tag` in a label, add any character after it, e.g.
 |---|---|
 | Process: `label` | The process box |
 | `db label` | The database cylinder |
-| `if label` / `if2 label` | The decision diamond |
+| `if label` / `if2 label` / `while label` | The decision diamond |
 | `endflow [label]` | The terminator circle. `endflow #done` gives an unlabelled circle with ID `done`. |
 | `label <- file(name)` | The process box. The attached file icon gets the ID `<id>-file` automatically, if the process has an ID. |
-| `then`, `else`, `endthen`, `endelse`, `endif`, `endprocess`, `none`, `pagebreak`, `sequence` | None. Selectors here are ignored, with a console warning. |
+| `then`, `else`, `endthen`, `endelse`, `endif`, `endwhile`, `endprocess`, `none`, `pagebreak`, `sequence` | None. Selectors here are ignored, with a console warning. |
 
 A line made only of selectors, such as `#x`, is ignored with a warning.
 
