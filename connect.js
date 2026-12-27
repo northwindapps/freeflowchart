@@ -176,7 +176,7 @@
     // Connection lines are straight horizontal/vertical segments between side
     // midpoints. export.js draws the same path data and takes the arrow
     // direction from the last segment.
-    function orthoD(x1, y1, s1, x2, y2, s2, yb, drop) {
+    function orthoD(x1, y1, s1, x2, y2, s2, yb, drop, stub) {
         var sc = window._chartScale || 1, st = 20 * sc, gap = 60 * sc;
         var pts = [[x1, y1]];
         var fwd = isForward(x1, y1, s1, x2, y2, s2);
@@ -189,7 +189,7 @@
             pts.push([x1, yt], [x2, yt]);
         } else if (isHoriz(s1) && isHoriz(s2)) {
             if (fwd) {
-                var mx = (x1 + x2) / 2;
+                var mx = stub ? x2 - stub : (x1 + x2) / 2;
                 pts.push([mx, y1], [mx, y2]);
             } else {
                 var ax = x1 + (s1 === 'right' ? st : -st), bx = x2 + (s2 === 'right' ? st : -st), my = (y1 + y2) / 2;
@@ -212,7 +212,7 @@
         } else {
             if (fwd) pts.push([x1, y2]);
             else {
-                var ay2 = y1 + (s1 === 'bottom' ? drop || st : -st), bx2 = x2 + (s2 === 'right' ? st : -st);
+                var ay2 = y1 + (s1 === 'bottom' ? drop || st : -st), bx2 = x2 + (s2 === 'right' ? st : -(stub || st));
                 pts.push([x1, ay2], [bx2, ay2], [bx2, y2]);
             }
         }
@@ -221,21 +221,59 @@
     }
 
     // The way back to a loop's check: right, past the loop's last node, then up
-    // and over the row into the check. All branches that end the loop share this
-    // way; outer loops (higher level) run further out.
+    // and over the row into the check. c.loop is the line's own track (0 = innermost).
     function loopD(c, p1, p2, yb) {
         var sc = window._chartScale || 1;
         var top = Math.min(rowTop(c.to), rowTop(c.from)), right = p1[0];
         c.around.forEach(function (el) {
             right = Math.max(right, edgePt(el, 'right')[0]);
         });
-        top -= (20 + 15 * c.loop) * sc;
-        right += (40 + 12 * c.loop) * sc;
+        top -= (18 + 10 * c.loop) * sc;
+        right += Math.min(36 + 9 * c.loop, 78) * sc;
         var pts = [p1];
         if (c.fromSide === 'bottom') pts.push([p1[0], yb], [right, yb]);
         else pts.push([right, p1[1]]);
         pts.push([right, top], [p2[0], top], p2);
-        return pathD(pts);
+        return chevrons(pts) + pathD(pts);
+    }
+
+    // Small open arrows halfway along the long parts of a line, since its real
+    // arrowhead may be far away. They come first in the path data, so the
+    // arrowhead (here and in export.js) still goes on the line's end.
+    function chevrons(pts) {
+        var sc = window._chartScale || 1, a = 5 * sc, d = '';
+        for (var i = 1; i < pts.length - 1; i++) {
+            var p = pts[i - 1], q = pts[i], dx = Math.sign(q[0] - p[0]), dy = Math.sign(q[1] - p[1]);
+            if (Math.abs(q[0] - p[0]) + Math.abs(q[1] - p[1]) < 150 * sc) continue;
+            var x = (p[0] + q[0]) / 2, y = (p[1] + q[1]) / 2;
+            d += 'M ' + (x - a * (dx + dy)) + ',' + (y - a * (dy + dx)) + ' L ' + x + ',' + y +
+                 ' L ' + (x - a * (dx - dy)) + ',' + (y - a * (dy - dx)) + ' ';
+        }
+        return d;
+    }
+
+    // Several branches that merge into one node keep their own lines up to it:
+    // side by side into its bottom, or one after the other before a left tip.
+    // The deeper a line runs, the further right it goes up, so they don't cross.
+    function spreadMerges(pts) {
+        var sc = window._chartScale || 1, groups = [];
+        connections.forEach(function (c, k) {
+            var q = pts[k];
+            if (c.manual || c.file || c.loop !== undefined || (q.s2 !== 'bottom' && q.s2 !== 'left')) return;
+            q.run = q.bb ? q.yb : q.s1 === 'bottom' ? belowY(c, q.p1[1]) : q.p1[1];
+            if (q.s2 === 'left' && q.run <= q.p2[1] + 2 * sc) return;
+            var g = groups.filter(function (g) { return g.to === c.to && g.side === q.s2; })[0];
+            if (!g) groups.push(g = { to: c.to, side: q.s2, list: [] });
+            g.list.push(q);
+        });
+        groups.forEach(function (g) {
+            g.list.sort(function (a, b) { return a.run - b.run; });
+            g.list.forEach(function (q, k) {
+                var n = g.list.length;
+                if (g.side === 'bottom') q.p2 = [q.p2[0] + (k - (n - 1) / 2) * Math.min(12, 48 / n) * sc, q.p2[1]];
+                else q.stub = (20 + (n - 1 - k) * Math.min(9, 45 / n)) * sc;
+            });
+        });
     }
 
     // Height of a "no" line that skips ahead: below its row, or below all the
@@ -326,16 +364,18 @@
                 for (var b = a + 1; b < connections.length; b++) {
                     if (!pts[b].bb) continue;
                     var A = connections[a], B = connections[b];
+                    if (A.drop !== undefined || B.drop !== undefined) continue;   // nested: own depth
                     if (A.from !== B.from && A.from !== B.to && A.to !== B.from && A.to !== B.to) continue;
                     var m = Math.max(pts[a].yb, pts[b].yb);
                     if (pts[a].yb !== m || pts[b].yb !== m) { pts[a].yb = pts[b].yb = m; changed = true; }
                 }
             }
         }
+        spreadMerges(pts);
         connections.forEach(function (c, k) {
             var q = pts[k];
             c.path.setAttribute('d', c.loop !== undefined ? loopD(c, q.p1, q.p2, belowY(c, q.p1[1]))
-                : orthoD(q.p1[0], q.p1[1], q.s1, q.p2[0], q.p2[1], q.s2, q.yb, c.drop !== undefined ? belowY(c, q.p1[1]) - q.p1[1] : 0));
+                : orthoD(q.p1[0], q.p1[1], q.s1, q.p2[0], q.p2[1], q.s2, q.yb, c.manual || c.file ? 0 : belowY(c, q.p1[1]) - q.p1[1], q.stub));
             c.path.setAttribute('stroke-width', sw);
         });
         if (pendingFrom && tempPath) {

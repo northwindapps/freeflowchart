@@ -16,7 +16,7 @@ window.addEventListener('DOMContentLoaded', function () {
     var pendingNoPathExits = [];  // implicit-endif diamond "no" exits → drain on very next node
     var diamondHadElse = {};      // diamondId -> true when an else was seen for it
 
-    var loopStack = [];           // open while blocks: { id, lane }
+    var loopStack = [];           // open while blocks: { id, lane, tracks used by loops inside }
 
     function gx(L) { return curX[L] || 0; }
     function gy(L) { return (laneY[L] !== undefined ? laneY[L] : L * ROW_H + sectionBaseY) + TOP_BUFFER; }
@@ -126,25 +126,57 @@ window.addEventListener('DOMContentLoaded', function () {
     window._page = activeIdx;
     if (window._pages.length > 1) buildSheetTabs(window._pages, activeIdx);
 
-    // Line levels, so the lines of nested loops run beside each other instead of on
-    // top of each other. loopLevel[id]: how many loops are nested in a while (its
-    // return line, above the row). dropLevel[id]: the same for the "no" line below
-    // the row, counting ifs too; only set for loops and for ifs that contain one.
-    var loopLevel = {}, dropLevel = {}, blockEnd = {}, open = [];
+    // The blocks (if, if2, while) as a tree, to give every branch its own rows.
+    // branchRow[i]: row of the branch that token i (then/else) starts.
+    // dropLevel[id]: how deep blocks are nested in a loop or an if, so that the
+    // "no" lines of nested blocks run below each other instead of on top.
+    var blockEnd = {}, dropLevel = {}, branchRow = {}, roots = [], open = [];
     for (var i = 0; i < tokens.length; i++) {
-        var t = tokens[i];
-        if (t === 'if' || t === 'if2' || t === 'while') open.push({ id: i, loop: t === 'while', loops: 0, drops: 0 });
-        if ((t !== 'endif' && t !== 'endwhile') || !open.length) continue;
-        if (open[open.length - 1].loop !== (t === 'endwhile')) continue;
-        var b = open.pop(), outer = open[open.length - 1];
-        blockEnd[b.id] = i;
-        if (b.loop) loopLevel[b.id] = b.loops;
-        if (b.loop || b.loops) dropLevel[b.id] = b.drops;
-        if (outer) {
-            outer.loops = Math.max(outer.loops, b.loops + (b.loop ? 1 : 0));
-            outer.drops = Math.max(outer.drops, (dropLevel[b.id] || 0) + 1);
+        var t = tokens[i], top = open[open.length - 1];
+        if (t === 'if' || t === 'if2' || t === 'while') {
+            var block = { id: i, type: t, side: 'then', then: [], else: [], tok: {}, drops: 0 };
+            (top ? top[top.side] : roots).push(block);
+            open.push(block);
+        } else if ((t === 'then' || t === 'else') && top && top.type !== 'while') {
+            top.side = t;
+            top.tok[t] = i;
+        } else if ((t === 'endif' || t === 'endwhile') && top && (top.type === 'while') === (t === 'endwhile')) {
+            open.pop();
+            blockEnd[top.id] = i;
+            if (top.type === 'while' || top.drops) dropLevel[top.id] = top.drops;
+            var outer = open[open.length - 1];
+            if (outer) outer.drops = Math.max(outer.drops, top.drops + 1);
         }
     }
+    function rowsOf(blocks) {
+        return blocks.reduce(function (n, b) { return Math.max(n, blockRows(b)); }, 1);
+    }
+    // Rows of a branch. One entered from the top puts a file attached to its
+    // first node below that node (attachedFileSpot), which takes another row.
+    function branchRows(b, side) {
+        var n = rowsOf(b[side]), first = tokens[b.tok[side] + 1];
+        if (first === 'db') first = tokens[b.tok[side] + 2];
+        var fromTop = side === (b.type === 'if2' ? 'then' : 'else');
+        return fromTop && /<-\s+file\(/.test(first || '') ? Math.max(n, 2) : n;
+    }
+    function blockRows(b) {
+        if (b.type === 'while') return rowsOf(b.then);
+        if (b.type === 'if2') return branchRows(b, 'then') + rowsOf(b.else);
+        return rowsOf(b.then) + (b.tok.else !== undefined ? branchRows(b, 'else') : 0);
+    }
+    // "if" has its then-branch in its own row and the else below; "if2" the reverse.
+    function assignRows(blocks, row) {
+        blocks.forEach(function (b) {
+            var thenRow = row, elseRow = row;
+            if (b.type === 'if') elseRow += rowsOf(b.then);
+            if (b.type === 'if2') thenRow += rowsOf(b.else);
+            branchRow[b.tok.then] = thenRow;
+            branchRow[b.tok.else] = elseRow;
+            assignRows(b.then, thenRow);
+            assignRows(b.else, elseRow);
+        });
+    }
+    assignRows(roots, 0);
 
     var laneOf = [], lane = 0;
     for (var i = 0; i < tokens.length; i++) {
@@ -167,7 +199,6 @@ window.addEventListener('DOMContentLoaded', function () {
                 tagNode(i, i + 1, label.trim());
                 advance(L);
                 curX[L + 1] = gx(L);
-                if (laneY[L + 1] === undefined) laneY[L + 1] = gy(L) - TOP_BUFFER;
                 diamondX[i] = px;
                 diamondType[i] = 'if';
                 break;
@@ -180,7 +211,6 @@ window.addEventListener('DOMContentLoaded', function () {
                 tagNode(i, i + 1, label.trim());
                 advance(L);
                 curX[L + 1] = px;
-                delete laneY[L + 1];
                 diamondX[i] = px;
                 diamondType[i] = 'if2';
                 break;
@@ -197,7 +227,7 @@ window.addEventListener('DOMContentLoaded', function () {
                 mkDiamond(L, gx(L), label, i, 'while');
                 tagNode(i, selTok, label);
                 advance(L);
-                loopStack.push({ id: i, lane: L });
+                loopStack.push({ id: i, lane: L, tracks: 0 });
                 break;
             }
             case 'endwhile': {
@@ -209,9 +239,17 @@ window.addEventListener('DOMContentLoaded', function () {
                 loopStack.pop();
                 var backs = pendingNoPathExits.concat(pendingExits);
                 if (lastNodeId[L] !== undefined) backs.push({ fromId: lastNodeId[L], fromSide: 'right' });
-                backs.forEach(function (ex) {
+                // Every way back gets its own track around the loop, lower rows
+                // further out, so the lines neither meet nor cross on the way.
+                backs.sort(function (a, b) {
+                    function y(ex) { return parseFloat(document.getElementById(String(ex.fromId)).style.top) + (ex.fromSide === 'bottom' ? 1 : 0); }
+                    return y(a) - y(b);
+                });
+                var outerLoop = loopStack[loopStack.length - 1];
+                if (outerLoop) outerLoop.tracks = Math.max(outerLoop.tracks, loop.tracks + backs.length);
+                backs.forEach(function (ex, k) {
                     autoConns.push({ fromId: ex.fromId, fromSide: ex.fromSide, toId: loop.id, toSide: 'top',
-                                     loop: loopLevel[loop.id] || 0, drop: dropLevel[ex.fromId] });
+                                     loop: loop.tracks + k, drop: dropLevel[ex.fromId] });
                 });
                 pendingNoPathExits = [];
                 pendingExits = [{ fromId: loop.id, fromSide: 'bottom' }];
@@ -219,6 +257,7 @@ window.addEventListener('DOMContentLoaded', function () {
                 break;
             }
             case 'then': {
+                if (branchRow[i] !== undefined) laneY[L] = branchRow[i] * ROW_H + sectionBaseY;
                 var dId = lastDiamondId[L - 1];
                 if (dId !== undefined) {
                     if (diamondType[dId] === 'if2') {
@@ -230,22 +269,22 @@ window.addEventListener('DOMContentLoaded', function () {
                 break;
             }
             case 'else': {
+                if (branchRow[i] !== undefined) laneY[L] = branchRow[i] * ROW_H + sectionBaseY;
                 var dId = lastDiamondId[L - 1];
                 if (dId !== undefined) {
                     diamondHadElse[dId] = true;
                     if (diamondType[dId] === 'if2') {
                         pendingBranch = { fromId: dId, fromSide: 'right', toSide: 'left' };
-                        laneY[L] = gy(L - 1) - TOP_BUFFER;
                         curX[L] = gx(L - 1);
                     } else {
                         pendingBranch = { fromId: dId, fromSide: 'bottom', toSide: 'top' };
-                        delete laneY[L];
                         curX[L] = diamondX[dId] || 0;
                     }
                 }
                 // Save then-exits so else-branch nodes don't drain them
-                pendingExitsStack.push(pendingExits);
+                pendingExitsStack.push(pendingExits.concat(pendingNoPathExits));
                 pendingExits = [];
+                pendingNoPathExits = [];
                 break;
             }
             case 'endthen': {
@@ -400,7 +439,7 @@ window.addEventListener('DOMContentLoaded', function () {
     // Loop lines run around the loop's nodes, wherever those are (connect.js).
     autoConns.forEach(function (c) {
         if (c.loop !== undefined) c.around = nodesIn(c.toId);
-        if (dropLevel[c.fromId] !== undefined && c.fromSide === 'bottom' && canPassUnder(c)) c.under = nodesIn(c.fromId);
+        if (dropLevel[c.fromId] !== undefined && c.fromSide === 'bottom') c.under = nodesIn(c.fromId);
     });
 
     window._autoConns = autoConns;
@@ -413,19 +452,6 @@ window.addEventListener('DOMContentLoaded', function () {
             [k, '__f' + k].forEach(function (n) { if (document.getElementById(String(n))) ids.push(String(n)); });
         }
         return ids;
-    }
-
-    // Can a block's "no" line go below all of its rows? Not when nodes from
-    // outside the block (an outer else) sit in those rows.
-    function canPassUnder(c) {
-        function pos(id) { var s = document.getElementById(String(id)).style; return [parseFloat(s.left), parseFloat(s.top)]; }
-        var inside = nodesIn(c.fromId), from = pos(c.fromId), right = c.loop !== undefined ? from[0] : pos(c.toId)[0], low = from[1];
-        inside.forEach(function (id) { var p = pos(id); low = Math.max(low, p[1]); right = Math.max(right, p[0]); });
-        return !Array.prototype.some.call(mainUL.children, function (li) {
-            if (inside.indexOf(li.id) >= 0) return false;
-            var p = pos(li.id);
-            return p[1] > from[1] && p[1] <= low && p[0] >= from[0] && p[0] <= right;
-        });
     }
 
     function place(li, L, px) {
