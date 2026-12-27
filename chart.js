@@ -130,13 +130,14 @@ window.addEventListener('DOMContentLoaded', function () {
     // top of each other. loopLevel[id]: how many loops are nested in a while (its
     // return line, above the row). dropLevel[id]: the same for the "no" line below
     // the row, counting ifs too; only set for loops and for ifs that contain one.
-    var loopLevel = {}, dropLevel = {}, open = [];
+    var loopLevel = {}, dropLevel = {}, blockEnd = {}, open = [];
     for (var i = 0; i < tokens.length; i++) {
         var t = tokens[i];
         if (t === 'if' || t === 'if2' || t === 'while') open.push({ id: i, loop: t === 'while', loops: 0, drops: 0 });
         if ((t !== 'endif' && t !== 'endwhile') || !open.length) continue;
         if (open[open.length - 1].loop !== (t === 'endwhile')) continue;
         var b = open.pop(), outer = open[open.length - 1];
+        blockEnd[b.id] = i;
         if (b.loop) loopLevel[b.id] = b.loops;
         if (b.loop || b.loops) dropLevel[b.id] = b.drops;
         if (outer) {
@@ -209,7 +210,8 @@ window.addEventListener('DOMContentLoaded', function () {
                 var backs = pendingNoPathExits.concat(pendingExits);
                 if (lastNodeId[L] !== undefined) backs.push({ fromId: lastNodeId[L], fromSide: 'right' });
                 backs.forEach(function (ex) {
-                    autoConns.push({ fromId: ex.fromId, fromSide: ex.fromSide, toId: loop.id, toSide: 'top', loop: loopLevel[loop.id] || 0 });
+                    autoConns.push({ fromId: ex.fromId, fromSide: ex.fromSide, toId: loop.id, toSide: 'top',
+                                     loop: loopLevel[loop.id] || 0, drop: dropLevel[ex.fromId] });
                 });
                 pendingNoPathExits = [];
                 pendingExits = [{ fromId: loop.id, fromSide: 'bottom' }];
@@ -395,8 +397,36 @@ window.addEventListener('DOMContentLoaded', function () {
 
     if (loopStack.length) console.warn('FlowScript: while without endwhile; the loop is not closed');
 
+    // Loop lines run around the loop's nodes, wherever those are (connect.js).
+    autoConns.forEach(function (c) {
+        if (c.loop !== undefined) c.around = nodesIn(c.toId);
+        if (dropLevel[c.fromId] !== undefined && c.fromSide === 'bottom' && canPassUnder(c)) c.under = nodesIn(c.fromId);
+    });
+
     window._autoConns = autoConns;
     mainUL.style.minHeight = (maxPlacedY + 600) + 'px';
+
+    // Ids of the nodes inside a block (from its diamond to its endif/endwhile).
+    function nodesIn(id) {
+        var ids = [];
+        for (var k = +id + 1; k < blockEnd[id]; k++) {
+            [k, '__f' + k].forEach(function (n) { if (document.getElementById(String(n))) ids.push(String(n)); });
+        }
+        return ids;
+    }
+
+    // Can a block's "no" line go below all of its rows? Not when nodes from
+    // outside the block (an outer else) sit in those rows.
+    function canPassUnder(c) {
+        function pos(id) { var s = document.getElementById(String(id)).style; return [parseFloat(s.left), parseFloat(s.top)]; }
+        var inside = nodesIn(c.fromId), from = pos(c.fromId), right = c.loop !== undefined ? from[0] : pos(c.toId)[0], low = from[1];
+        inside.forEach(function (id) { var p = pos(id); low = Math.max(low, p[1]); right = Math.max(right, p[0]); });
+        return !Array.prototype.some.call(mainUL.children, function (li) {
+            if (inside.indexOf(li.id) >= 0) return false;
+            var p = pos(li.id);
+            return p[1] > from[1] && p[1] <= low && p[0] >= from[0] && p[0] <= right;
+        });
+    }
 
     function place(li, L, px) {
         li.style.position = 'absolute';

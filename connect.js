@@ -75,6 +75,7 @@
 
     function drawAutoConns() {
         var list = window._autoConns || [];
+        function els(ids) { return ids && ids.map(getConnEl); }
         list.forEach(function (c) {
             var fromEl = getConnEl(c.fromId);
             var toEl   = getConnEl(c.toId);
@@ -82,7 +83,8 @@
             var path = makePath(false);
             svg.appendChild(path);
             connections.push({ from: fromEl, fromSide: c.fromSide, to: toEl, toSide: c.toSide, path: path,
-                               file: /^__f/.test(String(c.fromId)), loop: c.loop, drop: c.drop });
+                               file: /^__f/.test(String(c.fromId)), loop: c.loop, drop: c.drop,
+                               around: els(c.around), under: els(c.under) });
         });
     }
 
@@ -218,24 +220,32 @@
         return pathD(pts);
     }
 
-    // The way back to a loop's check: out of the node, up beside it, then over the
-    // row and down into the check. Outer loops (higher level) run further up.
-    function loopD(c, p1, p2) {
+    // The way back to a loop's check: right, past the loop's last node, then up
+    // and over the row into the check. All branches that end the loop share this
+    // way; outer loops (higher level) run further out.
+    function loopD(c, p1, p2, yb) {
         var sc = window._chartScale || 1;
-        var r = c.from.getBoundingClientRect();
-        var top = Math.min(rowTop(c.to), rowTop(c.from)) - (20 + 15 * c.loop) * sc;
+        var top = Math.min(rowTop(c.to), rowTop(c.from)), right = p1[0];
+        c.around.forEach(function (el) {
+            right = Math.max(right, edgePt(el, 'right')[0]);
+        });
+        top -= (20 + 15 * c.loop) * sc;
+        right += (40 + 12 * c.loop) * sc;
         var pts = [p1];
-        if (c.fromSide === 'bottom') {
-            // a diamond's "no": its right side is taken, so go up on the left
-            var gx = r.left - 40 * sc, by = p1[1] + 20 * sc;
-            pts.push([p1[0], by], [gx, by], [gx, top]);
-        } else {
-            // halfway to the next column, clear of a "yes" label there
-            var rx = p1[0] + 50 * sc;
-            pts.push([rx, p1[1]], [rx, top]);
-        }
-        pts.push([p2[0], top], p2);
+        if (c.fromSide === 'bottom') pts.push([p1[0], yb], [right, yb]);
+        else pts.push([right, p1[1]]);
+        pts.push([right, top], [p2[0], top], p2);
         return pathD(pts);
+    }
+
+    // Height of a "no" line that skips ahead: below its row, or below all the
+    // nodes it skips when they take up several rows (c.under).
+    function belowY(c, y) {
+        var sc = window._chartScale || 1;
+        (c.under || []).forEach(function (el) {
+            y = Math.max(y, edgePt(el, 'bottom')[1] - (el.classList.contains('d') ? 0 : 4 * sc));
+        });
+        return y + (60 + 20 * (c.drop || 0)) * sc;
     }
 
     // Top of the boxes in an element's row; a diamond's tip is 5px below it.
@@ -301,14 +311,11 @@
 
     function tick() {
         var sw = 1.5 * (window._chartScale || 1);
-        var sc = window._chartScale || 1;
-        // How far below the row a "no" line runs; deeper around nested loops.
-        function dropOf(c) { return (60 + 20 * (c.drop || 0)) * sc; }
         var pts = connections.map(function (c) {
             var sides = c.file ? fileSides(c) : [c.fromSide, c.toSide];
             var p1 = edgePt(c.from, sides[0]), p2 = edgePt(c.to, sides[1]);
             var bb = sides[0] === 'bottom' && sides[1] === 'bottom';
-            return { p1: p1, p2: p2, s1: sides[0], s2: sides[1], bb: bb, yb: bb ? Math.max(p1[1], p2[1]) + dropOf(c) : undefined };
+            return { p1: p1, p2: p2, s1: sides[0], s2: sides[1], bb: bb, yb: bb ? belowY(c, Math.max(p1[1], p2[1])) : undefined };
         });
         // Bottom-to-bottom lines that share a node (chained ifs) run at one
         // depth, so they form one straight line instead of small steps.
@@ -327,8 +334,8 @@
         }
         connections.forEach(function (c, k) {
             var q = pts[k];
-            c.path.setAttribute('d', c.loop !== undefined ? loopD(c, q.p1, q.p2)
-                : orthoD(q.p1[0], q.p1[1], q.s1, q.p2[0], q.p2[1], q.s2, q.yb, c.drop !== undefined ? dropOf(c) : 0));
+            c.path.setAttribute('d', c.loop !== undefined ? loopD(c, q.p1, q.p2, belowY(c, q.p1[1]))
+                : orthoD(q.p1[0], q.p1[1], q.s1, q.p2[0], q.p2[1], q.s2, q.yb, c.drop !== undefined ? belowY(c, q.p1[1]) - q.p1[1] : 0));
             c.path.setAttribute('stroke-width', sw);
         });
         if (pendingFrom && tempPath) {
