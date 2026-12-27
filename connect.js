@@ -227,9 +227,10 @@
         var top = Math.min(rowTop(c.to), rowTop(c.from)), right = p1[0];
         c.around.forEach(function (el) {
             right = Math.max(right, edgePt(el, 'right')[0]);
+            top = Math.min(top, rowTop(el));   // e.g. a file above a node
         });
         top -= (18 + 10 * c.loop) * sc;
-        right += Math.min(36 + 9 * c.loop, 78) * sc;
+        right += Math.min(36 + 7 * c.loop, 78) * sc;
         var pts = [p1];
         if (c.fromSide === 'bottom') pts.push([p1[0], yb], [right, yb]);
         else pts.push([right, p1[1]]);
@@ -365,7 +366,7 @@
                     if (!pts[b].bb) continue;
                     var A = connections[a], B = connections[b];
                     if (A.drop !== undefined || B.drop !== undefined) continue;   // nested: own depth
-                    if (A.from !== B.from && A.from !== B.to && A.to !== B.from && A.to !== B.to) continue;
+                    if (A.from !== B.to && A.to !== B.from) continue;
                     var m = Math.max(pts[a].yb, pts[b].yb);
                     if (pts[a].yb !== m || pts[b].yb !== m) { pts[a].yb = pts[b].yb = m; changed = true; }
                 }

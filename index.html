@@ -201,7 +201,7 @@ endflow</textarea>
       <div class="row py-lg-5">
         <div class="col-lg-9 col-md-8 mx-auto full">
           <h2 class="fw-light">Example 7 — Loop with while</h2>
-          <p class="text-muted"><code>endwhile</code> leads back to the check. When the answer is no, the flow goes on after the loop.</p>
+          <p class="text-muted"><code>endwhile</code> leads back to the check. When the answer is no, the flow goes on after the loop. A branch that should not go back ends with <code>endflow</code>.</p>
           <textarea name="" class="form-control" id="ta7" cols="30" rows="16">open order list
 while orders left?
   take next order
@@ -211,6 +211,7 @@ while orders left?
     endthen
   else
       notify customer
+      endflow out of stock
     endelse
   endif
 endwhile
