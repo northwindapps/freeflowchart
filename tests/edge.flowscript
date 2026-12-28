@@ -1,0 +1,156 @@
+pagebreak E1 nested loops
+start
+while rows left?
+  read row
+  while cells left?
+    copy cell
+  endwhile
+endwhile
+save
+endflow
+pagebreak E2 both go back
+start
+while orders left?
+  if in stock?
+    then
+      ship order
+    endthen
+  else
+      notify customer
+    endelse
+  endif
+  write log
+endwhile
+report
+endflow
+pagebreak E3 only else back
+start
+while items left?
+  if broken?
+    then
+      log error
+      endflow stopped
+    endthen
+  else
+      use item
+    endelse
+  endif
+endwhile
+report
+endflow
+pagebreak E4 loop if no else
+start
+while lines left?
+  read line
+  if error?
+    then
+      log error
+    endthen
+  endif
+endwhile
+report
+endflow
+pagebreak E5 loops in branches
+start
+if online?
+  then
+    while mails left?
+      send mail
+    endwhile
+  endthen
+else
+    while retries left?
+      wait
+    endwhile
+  endelse
+endif
+finish
+endflow
+pagebreak E6 nested else
+start
+if go?
+  then
+    if ready?
+      then
+        run
+      endthen
+    else
+        prepare
+      endelse
+    endif
+  endthen
+else
+    ask
+    wait
+    cancel
+  endelse
+endif
+finish
+endflow
+pagebreak E7 no skips else
+start
+if a?
+  then
+    step b
+    if c?
+      then
+        step d
+      endthen
+    endif
+  endthen
+else
+    step e
+  endelse
+endif
+finish
+endflow
+pagebreak E8 empty branches
+start
+if skip?
+  then
+    none
+  endthen
+else
+    do work
+  endelse
+endif
+if2 extra?
+  then
+    none
+  endthen
+endif
+finish
+endflow
+pagebreak E9 files in loop
+start
+while files left?
+  read file <- file(input.csv)
+  if valid?
+    then
+      import <- file(schema.json)
+    endthen
+  else
+      reject <- file(errors.log)
+    endelse
+  endif
+endwhile
+finish
+endflow
+pagebreak E10 empty loop
+start
+while busy?
+endwhile
+finish
+endflow
+pagebreak E11 loop first and last
+while waiting?
+  check again
+endwhile
+pagebreak E12 ids and long text
+start #start
+while are there still any orders left in the very long list of orders? #check .loop
+  take the next order from the top of the list and read all of its details #take
+endwhile
+While with a capital W is a normal step
+fix issue #5
+endflow done #end .ok

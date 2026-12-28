@@ -1,0 +1,84 @@
+pagebreak B1 steps
+start
+do work
+save (https://example.com)
+endflow done
+pagebreak B2 if else
+start
+if member?
+  then
+    apply discount
+  endthen
+else
+    regular price
+  endelse
+endif
+pay
+endflow
+pagebreak B3 if no else
+start
+if coupon?
+  then
+    apply coupon
+  endthen
+endif
+pay
+endflow
+pagebreak B4 if2 chain
+start
+if2 member?
+  then
+    apply discount
+  endthen
+endif
+if2 coupon?
+  then
+    apply coupon
+  endthen
+endif
+pay
+endflow
+pagebreak B5 while
+start
+while items left?
+  take item
+  process item
+endwhile
+save result
+endflow done
+pagebreak B6 loop if else
+open order list
+while orders left?
+  take next order
+  if in stock?
+    then
+      ship order
+    endthen
+  else
+      notify customer
+    endelse
+  endif
+endwhile
+send daily report
+endflow done
+pagebreak B7 db and files
+start
+db Products <- file(products.xlsx)
+pick item <- file(list.pdf)
+file receipt.pdf
+endflow
+pagebreak B8 two flows
+Order Flow
+if member?
+  then
+    discount
+    endflow member
+  endthen
+else
+    regular
+    endflow guest
+  endelse
+endif
+Payment Flow
+charge card
+endflow paid
