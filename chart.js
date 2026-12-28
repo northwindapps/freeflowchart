@@ -143,12 +143,14 @@ window.addEventListener('DOMContentLoaded', function () {
     // branchRow[i]: row of the branch that token i (then/else) starts.
     // dropLevel[id]: how deep blocks are nested in a loop or an if, so that the
     // "no" lines of nested blocks run below each other instead of on top.
-    // room: extra space above a branch's row for files attached above its nodes.
+    // files, loops: extra space (in rows) above a branch's row, for files attached
+    // above its nodes and for the return lines of its loops.
     var blockEnd = {}, dropLevel = {}, branchRow = {}, roots = [], open = [];
     for (var i = 0; i < tokens.length; i++) {
         var t = tokens[i], top = open[open.length - 1];
         if (t === 'if' || t === 'if2' || t === 'while') {
-            var block = { id: i, type: t, side: 'then', then: [], else: [], tok: {}, drops: 0, room: { then: 0, else: 0 } };
+            var block = { id: i, type: t, side: 'then', then: [], else: [], tok: {}, drops: 0,
+                          files: { then: 0, else: 0 }, loops: { then: 0, else: 0 } };
             (top ? top[top.side] : roots).push(block);
             open.push(block);
         } else if ((t === 'then' || t === 'else') && top && top.type !== 'while') {
@@ -161,12 +163,15 @@ window.addEventListener('DOMContentLoaded', function () {
             var outer = open[open.length - 1];
             if (outer) {
                 outer.drops = Math.max(outer.drops, top.drops + 1);
-                outer.room[outer.side] = Math.max(outer.room[outer.side], top.room[top.type === 'if2' ? 'else' : 'then']);
+                var row = top.type === 'if2' ? 'else' : 'then';   // the side in the diamond's row
+                outer.files[outer.side] = Math.max(outer.files[outer.side], top.files[row]);
+                outer.loops[outer.side] = Math.max(outer.loops[outer.side], top.type === 'while' ? 0.5 : top.loops[row]);
             }
         } else if (top && FILE_RE.test(t || '') && !startsBelow(top, i)) {
-            top.room[top.side] = 0.5;
+            top.files[top.side] = 0.5;
         }
     }
+    function room(b, side) { return b.files[side] + b.loops[side]; }
     function rowsOf(blocks) {
         return blocks.reduce(function (n, b) { return Math.max(n, blockRows(b)); }, 1);
     }
@@ -176,7 +181,7 @@ window.addEventListener('DOMContentLoaded', function () {
         var n = rowsOf(b[side]), first = tokens[b.tok[side] + 1];
         if (first === 'db') first = tokens[b.tok[side] + 2];
         var fromTop = side === (b.type === 'if2' ? 'then' : 'else');
-        return (fromTop ? b.room[side] : 0) + (fromTop && FILE_RE.test(first || '') ? Math.max(n, 2) : n);
+        return (fromTop ? room(b, side) : 0) + (fromTop && FILE_RE.test(first || '') ? Math.max(n, 2) : n);
     }
     function blockRows(b) {
         if (b.type === 'while') return rowsOf(b.then);
@@ -187,8 +192,8 @@ window.addEventListener('DOMContentLoaded', function () {
     function assignRows(blocks, row) {
         blocks.forEach(function (b) {
             var thenRow = row, elseRow = row;
-            if (b.type === 'if') elseRow += rowsOf(b.then) + b.room.else;
-            if (b.type === 'if2') thenRow += rowsOf(b.else) + b.room.then;
+            if (b.type === 'if') elseRow += rowsOf(b.then) + room(b, 'else');
+            if (b.type === 'if2') thenRow += rowsOf(b.else) + room(b, 'then');
             branchRow[b.tok.then] = thenRow;
             branchRow[b.tok.else] = elseRow;
             assignRows(b.then, thenRow);
@@ -196,6 +201,11 @@ window.addEventListener('DOMContentLoaded', function () {
         });
     }
     assignRows(roots, 0);
+    // A loop line above files in the first row needs more room below the toolbar.
+    if (roots.some(function (b) {
+        var row = b.type === 'if2' ? 'else' : 'then';
+        return b.files[row] && (b.type === 'while' || b.loops[row]);
+    })) TOP_BUFFER += 100;
 
     var laneOf = [], lane = 0;
     for (var i = 0; i < tokens.length; i++) {
@@ -258,6 +268,10 @@ window.addEventListener('DOMContentLoaded', function () {
                 loopStack.pop();
                 var backs = pendingNoPathExits.concat(pendingExits);
                 if (lastNodeId[L] !== undefined) backs.push({ fromId: lastNodeId[L], fromSide: 'right' });
+                // The last box of an else-branch is a dead end: only the main path goes
+                // back, unless the else-branch is the only way back there is.
+                var main = backs.filter(function (ex) { return !ex.inElse; });
+                if (main.length) backs = main;
                 // Every way back gets its own track around the loop, lower rows
                 // further out, so the lines neither meet nor cross on the way.
                 backs.sort(function (a, b) {
@@ -269,6 +283,11 @@ window.addEventListener('DOMContentLoaded', function () {
                     }
                     return y(a) - y(b);
                 });
+                // Room for these lines between the loop and the next node
+                var lastX = Math.max.apply(null, [loop.id].concat(nodesIn(loop.id)).map(function (id) {
+                    return parseFloat(document.getElementById(String(id)).style.left);
+                }));
+                if (backs.length) curX[L] = Math.max(gx(L), lastX + NODE_W + H_GAP + 60 + 12 * (loop.tracks + backs.length - 1));
                 var outerLoop = loopStack[loopStack.length - 1];
                 if (outerLoop) outerLoop.tracks = Math.max(outerLoop.tracks, loop.tracks + backs.length);
                 backs.forEach(function (ex, k) {
@@ -351,6 +370,11 @@ window.addEventListener('DOMContentLoaded', function () {
                     pendingExits.push({ fromId: lastNodeId[L + 1], fromSide: 'right', y: gy(L + 1) });
                     lastNodeId[L + 1] = undefined;
                 }
+                // At the end of a loop these stop here (see endwhile). A diamond's own
+                // yes/no always leads somewhere.
+                pendingExits.forEach(function (ex) {
+                    if (['if', 'if2', 'while'].indexOf(tokens[ex.fromId]) < 0) ex.inElse = true;
+                });
                 // Merge saved then-exits back so both branches connect to post-endif node
                 pendingExits = pendingExits.concat(pendingExitsStack.pop() || []);
                 pendingBranch = null;

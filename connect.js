@@ -178,6 +178,9 @@
     // direction from the last segment.
     function orthoD(x1, y1, s1, x2, y2, s2, yb, drop, stub) {
         var sc = window._chartScale || 1, st = 20 * sc, gap = 60 * sc;
+        // Less than 2px apart (rounding): one straight line, no kink
+        if (!isHoriz(s1) && !isHoriz(s2) && s1 !== s2 && Math.abs(x1 - x2) < 2) x2 = x1;
+        if (isHoriz(s1) && isHoriz(s2) && s1 !== s2 && Math.abs(y1 - y2) < 2) y2 = y1;
         var pts = [[x1, y1]];
         var fwd = isForward(x1, y1, s1, x2, y2, s2);
         if (s1 === 'bottom' && s2 === 'bottom') {
@@ -229,8 +232,8 @@
             right = Math.max(right, edgePt(el, 'right')[0]);
             top = Math.min(top, rowTop(el));   // e.g. a file above a node
         });
-        top -= (18 + 10 * c.loop) * sc;
-        right += Math.min(36 + 7 * c.loop, 78) * sc;
+        top -= (60 + 14 * c.loop) * sc;
+        right += (60 + 12 * c.loop) * sc;   // chart.js leaves this much room after the loop
         var pts = [p1];
         if (c.fromSide === 'bottom') pts.push([p1[0], yb], [right, yb]);
         else pts.push([right, p1[1]]);

@@ -79,7 +79,9 @@ endflow
 ```
 
 `endwhile` draws the line back to the check. Loops can be nested and can contain `if` blocks;
-an `endflow` inside a loop leaves it for good. Because `while` is a keyword, a step can't start
+an `endflow` inside a loop leaves it for good. When a loop ends with an `if/else`, only the `then`
+side goes back to the check; the last box of the `else` side is a dead end. To send both sides
+back, add a step after `endif`. Because `while` is a keyword, a step can't start
 with that word (write `While` or reword it).
 
 ### Multiple flows
