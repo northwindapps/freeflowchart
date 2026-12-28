@@ -41,7 +41,7 @@
           <div class="row py-lg-5">
             <div class="col-lg-7 col-md-8 mx-auto full">
             <h3 class="fw-light">Enter input below.</h3>
-            <p class="lead text-muted">Reserved words: ['if','if2','endif','then','endthen','else','endelse','endprocess','endflow','none','file','db','pagebreak']</p>
+            <p class="lead text-muted">Reserved words: ['if','if2','endif','then','endthen','else','endelse','endprocess','endflow','none','file','db','pagebreak','while','endwhile']</p>
             <!-- <textarea name="" class="form-control" id="ta" cols="30" rows="10" placeholder="">if are you vegitalian? &#10;a soy patty &#10;else a beef patty &#10;endif &#10;enjoy all of you &#10;endflow</textarea> -->
             <textarea name="" class="form-control" id="ta" cols="30" rows="10" placeholder="">Flow starts&#10;if are you vegitalian?&#10;  then&#10;    db Users Database &lt;- file(Document)&#10;    soy patty &lt;- file(Document)&#10;    enjoy&#10;    endflow&#10;  endthen&#10;else&#10;    if2 you like fish?&#10;      then&#10;        fish &lt;- file(Document)&#10;      endthen&#10;    endif&#10;    if2 you like beef?&#10;      then&#10;        beef patty &lt;- file(Document)&#10;      endthen&#10;    endif&#10;    if2 you like chicken?&#10;      then&#10;        chicken patty&#10;      endthen&#10;    endif&#10;    enjoy&#10;    endflow&#10;  endelse&#10;endif</textarea>
             <label for="ta-style" class="form-label mt-3 text-muted">Style (.flowstyle, optional): CSS rules for positions and colours, e.g. <code>#charge { x: 400; y: 40; fill: #eef4ff }</code>. Saving from the chart fills this in.</label>
@@ -193,6 +193,30 @@ pagebreak Plan C
 wait a quarter
 endflow</textarea>
           <button type="button" class="btn btn-secondary mt-2" onclick="getSrc6()">Build Chart</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="wrapper">
+      <div class="row py-lg-5">
+        <div class="col-lg-9 col-md-8 mx-auto full">
+          <h2 class="fw-light">Example 7 — Loop with while</h2>
+          <p class="text-muted"><code>endwhile</code> leads back to the check. When the answer is no, the flow goes on after the loop. The last box of an <code>else</code> at the end of the loop stops there.</p>
+          <textarea name="" class="form-control" id="ta7" cols="30" rows="16">open order list
+while orders left?
+  take next order
+  if in stock?
+    then
+      ship order
+    endthen
+  else
+      notify customer
+    endelse
+  endif
+endwhile
+send daily report
+endflow done</textarea>
+          <button type="button" class="btn btn-secondary mt-2" onclick="getSrc7()">Build Chart</button>
         </div>
       </div>
     </div>

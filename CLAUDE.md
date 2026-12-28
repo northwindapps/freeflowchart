@@ -47,6 +47,8 @@ The user types pseudo-code into a `<textarea>`. On "Build Chart":
 | `else` | Start the "no" branch |
 | `endelse` | End an `else` block |
 | `endif` | Close an if/else block |
+| `while` | Start a loop: a decision diamond whose "yes" body follows in the same lane |
+| `endwhile` | End the loop: draws the line back to the `while`; its "no" goes to the next node |
 | `endprocess` | End a process block |
 | `endflow` | Terminate the flow |
 | `none` | Spacer (extends a lane with connector lines, no process box) |
