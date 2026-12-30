@@ -583,7 +583,7 @@ body.sidebar-open .sheet-tabs { left: var(--sidebar-w); }
     border: 1px solid #ccc;
     border-radius: 4px;
     padding: 8px;
-    font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+    font: 14px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
     tab-size: 2;
     background: white;
 }
