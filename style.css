@@ -149,7 +149,7 @@ a{
 .endflow-label {
     position: absolute;
     top: 175px;
-    left: 0;
+    left: -30px;   /* centre the 110px label under the 50px circle */
     width: 110px;
     font-size: 11px;
     border: none;
