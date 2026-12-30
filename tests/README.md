@@ -35,6 +35,8 @@ from different boxes don't join before they reach their target.
 | E10 empty loop | "yes" loops straight back to "busy?". |
 | E11 loop first and last | "check again" goes back. "no" has no line, as nothing follows. |
 | E12 ids and long text | Long labels are shortened; hover shows them in full. `#5` stays in its label, the other `#names` don't show. |
+| E13 ends right away | "yes" goes right to "rejected"; "no" drops straight down to "accepted", with no bend. |
+| E14 if2 ends right away | "yes" drops straight to "failed"; "no" goes right to "save". |
 
 ## broken.flowscript
 

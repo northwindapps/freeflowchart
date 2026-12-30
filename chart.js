@@ -407,7 +407,11 @@ window.addEventListener('DOMContentLoaded', function () {
                 } else {
                     efLabel = '';
                 }
-                mkEndflow(L, gx(L), i, efLabel.trim());
+                // First node of a downward branch: centre the 50 px circle under the
+                // diamond's bottom tip, so the line drops straight instead of bending.
+                var efX = gx(L);
+                if (pendingBranch && pendingBranch.toSide === 'top') efX += (NODE_W - 50) / 2;
+                mkEndflow(L, efX, i, efLabel.trim());
                 tagNode(i, efSel, efLabel.trim());
                 advance(L);
                 break;

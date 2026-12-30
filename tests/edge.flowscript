@@ -154,3 +154,22 @@ endwhile
 While with a capital W is a normal step
 fix issue #5
 endflow done #end .ok
+pagebreak E13 ends right away
+start
+if valid?
+  then
+    endflow rejected
+  endthen
+else
+    endflow accepted
+  endelse
+endif
+pagebreak E14 if2 ends right away
+start
+if2 declined?
+  then
+    endflow failed
+  endthen
+endif
+save
+endflow done
